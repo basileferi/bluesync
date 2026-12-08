@@ -24,7 +24,7 @@ jobs:
           cache-key: flatpak-builder-${{ github.sha }}
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: bluesync.flatpak
           generate_release_notes: true
