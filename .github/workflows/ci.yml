@@ -24,7 +24,7 @@ jobs:
           gtk4-devel libadwaita-devel pulseaudio-libs-devel gettext-devel
           meson ninja-build desktop-file-utils appstream
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
