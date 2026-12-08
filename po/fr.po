@@ -1,0 +1,360 @@
+# French translation for Bluesync.
+# Copyright (C) 2026 The Bluesync authors
+# This file is distributed under the same license as the bluesync package.
+# basileferi, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: bluesync\n"
+"Report-Msgid-Bugs-To: https://github.com/basileferi/bluesync/issues\n"
+"POT-Creation-Date: 2026-12-08 22:59+0100\n"
+"PO-Revision-Date: 2026-12-08 22:00+0100\n"
+"Last-Translator: basileferi\n"
+"Language-Team: French\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: data/io.github.basileferi.Bluesync.desktop.in:2
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:7
+msgid "Bluesync"
+msgstr "Bluesync"
+
+#: data/io.github.basileferi.Bluesync.desktop.in:3 src/main.rs:66
+msgid "Play audio on several Bluetooth speakers at the same time"
+msgstr "Diffuser le son sur plusieurs enceintes Bluetooth en même temps"
+
+#. Translators: Search terms to find this application. Do NOT translate or localize the semicolons. The list MUST also end with a semicolon.
+#: data/io.github.basileferi.Bluesync.desktop.in:5
+msgid "bluetooth;speaker;speakers;audio;sound;multiple;combine;sync;pipewire;"
+msgstr "bluetooth;enceinte;enceintes;haut-parleur;audio;son;multiple;combiner;synchroniser;pipewire;"
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:8
+msgid "Play audio on several speakers at once"
+msgstr "Le son sur plusieurs enceintes à la fois"
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:10
+msgid ""
+"Bluesync pairs your Bluetooth speakers and groups them into a single output, "
+"so music, videos and games play on all of them at the same time."
+msgstr "Bluesync associe vos enceintes Bluetooth et les regroupe en une seule sortie, pour que la musique, les vidéos et les jeux soient diffusés sur toutes en même temps."
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:15
+msgid "Find, pair and connect speakers without leaving the app"
+msgstr "Recherchez, associez et connectez vos enceintes sans quitter l’application"
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:16
+msgid "Combine two or more speakers into a group with one switch"
+msgstr "Regroupez deux enceintes ou plus d’un simple interrupteur"
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:17
+msgid "Adjust the volume of the whole group or of each speaker"
+msgstr "Réglez le volume du groupe entier ou de chaque enceinte"
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:18
+msgid "Fix echo between speakers with a per-speaker delay"
+msgstr "Supprimez l’écho entre les enceintes grâce à un délai par enceinte"
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:19
+msgid "Groups are saved and restored the next time you open the app"
+msgstr "Les groupes sont enregistrés et restaurés à la prochaine ouverture"
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:21
+msgid ""
+"Bluesync works with PipeWire, the sound system of most current Linux "
+"distributions. Wired and built-in outputs can join a group too."
+msgstr "Bluesync fonctionne avec PipeWire, le système audio de la plupart des distributions Linux actuelles. Les sorties filaires et intégrées peuvent aussi rejoindre un groupe."
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:42
+msgid "A group of two speakers playing together"
+msgstr "Un groupe de deux enceintes jouant ensemble"
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:46
+msgid "Per-speaker delay and group options"
+msgstr "Délai par enceinte et options du groupe"
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:69
+msgid "First release."
+msgstr "Première version."
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:71
+msgid "Scan, pair and connect Bluetooth speakers"
+msgstr "Recherche, association et connexion des enceintes Bluetooth"
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:72
+msgid "Speaker groups with master and per-speaker volume"
+msgstr "Groupes d’enceintes avec volume général et volume par enceinte"
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:73
+msgid "Per-speaker delay to keep speakers in sync"
+msgstr "Délai par enceinte pour garder les enceintes synchronisées"
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:74
+msgid "English and French translations"
+msgstr "Traductions anglaise et française"
+
+#: src/bluetooth.rs:559
+msgid "Pairing was rejected by the device"
+msgstr "L’appareil a refusé l’association"
+
+#: src/bluetooth.rs:562
+msgid "The device did not respond. Make sure it is on and nearby"
+msgstr "L’appareil n’a pas répondu. Vérifiez qu’il est allumé et à proximité"
+
+#: src/bluetooth.rs:565
+msgid "The operation is already in progress"
+msgstr "L’opération est déjà en cours"
+
+#: src/bluetooth.rs:566
+msgid "Bluetooth is not ready"
+msgstr "Le Bluetooth n’est pas prêt"
+
+#: src/bluetooth.rs:568
+msgid "This device does not support this operation"
+msgstr "Cet appareil ne prend pas en charge cette opération"
+
+#: src/main.rs:68
+msgid "translator-credits"
+msgstr "basileferi"
+
+#: src/widgets/device_row.rs:34
+msgid "More Options"
+msgstr "Plus d’options"
+
+#: src/widgets/device_row.rs:38
+msgid "_Forget Device"
+msgstr "_Oublier l’appareil"
+
+#: src/widgets/device_row.rs:79
+#, rust-format
+msgid "Connected · {}% battery"
+msgstr "Connecté · batterie {} %"
+
+#: src/widgets/device_row.rs:80 src/widgets/group_card.rs:138
+#: src/widgets/group_card.rs:139
+msgid "Connected"
+msgstr "Connecté"
+
+#: src/widgets/device_row.rs:82
+msgid "Disconnect"
+msgstr "Déconnecter"
+
+#: src/widgets/device_row.rs:84
+msgid "Connect"
+msgstr "Connecter"
+
+#: src/widgets/device_row.rs:84 src/widgets/group_card.rs:140
+msgid "Not connected"
+msgstr "Non connecté"
+
+#: src/widgets/device_row.rs:86
+msgid "Pair"
+msgstr "Associer"
+
+#: src/widgets/device_row.rs:86
+msgid "Not paired"
+msgstr "Non associé"
+
+#: src/widgets/group_card.rs:57
+msgid "Play on this group"
+msgstr "Diffuser sur ce groupe"
+
+#: src/widgets/group_card.rs:66
+msgid "Volume"
+msgstr "Volume"
+
+#: src/widgets/group_card.rs:108
+msgid "Starting…"
+msgstr "Démarrage…"
+
+#: src/widgets/group_card.rs:111
+#, rust-format
+msgid "Playing on {} speaker"
+msgid_plural "Playing on {} speakers"
+msgstr[0] "Diffusion sur {} enceinte"
+msgstr[1] "Diffusion sur {} enceintes"
+
+#: src/widgets/group_card.rs:119
+msgid "Not the default output"
+msgstr "Pas la sortie par défaut"
+
+#: src/widgets/group_card.rs:122
+msgid "Waiting for the speakers to connect"
+msgstr "En attente de la connexion des enceintes"
+
+#: src/widgets/group_card.rs:124
+msgid "Off"
+msgstr "Désactivé"
+
+#: src/widgets/group_card.rs:200
+msgid "Advanced Options"
+msgstr "Options avancées"
+
+#: src/widgets/group_card.rs:201
+msgid "Speaker delay and behavior"
+msgstr "Délai des enceintes et comportement"
+
+#: src/widgets/group_card.rs:207
+#, rust-format
+msgid "Delay for {}"
+msgstr "Délai pour {}"
+
+#: src/widgets/group_card.rs:209
+msgid "Milliseconds. Increase if this speaker plays too early"
+msgstr "En millisecondes. Augmentez si cette enceinte joue trop tôt"
+
+#: src/widgets/group_card.rs:219
+msgid "Use as Default Output"
+msgstr "Utiliser comme sortie par défaut"
+
+#: src/widgets/group_card.rs:220
+msgid "Switch all sound to this group when it starts"
+msgstr "Diriger tout le son vers ce groupe à son démarrage"
+
+#: src/widgets/group_card.rs:229
+msgid "Start Automatically"
+msgstr "Démarrer automatiquement"
+
+#: src/widgets/group_card.rs:230
+msgid "Start this group when Bluesync opens"
+msgstr "Démarrer ce groupe à l’ouverture de Bluesync"
+
+#: src/widgets/group_card.rs:239
+msgid "Name"
+msgstr "Nom"
+
+#: src/widgets/group_card.rs:252
+msgid "Delete Group"
+msgstr "Supprimer le groupe"
+
+#: src/widgets/new_group_dialog.rs:27 src/window.rs:1012
+msgid "_Cancel"
+msgstr "_Annuler"
+
+#: src/widgets/new_group_dialog.rs:29
+msgid "C_reate"
+msgstr "C_réer"
+
+#: src/widgets/new_group_dialog.rs:42
+msgid "Group Name"
+msgstr "Nom du groupe"
+
+#: src/widgets/new_group_dialog.rs:43
+msgid "Speaker Group"
+msgstr "Groupe d’enceintes"
+
+#: src/widgets/new_group_dialog.rs:50 src/window.rs:144
+msgid "Speakers"
+msgstr "Enceintes"
+
+#: src/widgets/new_group_dialog.rs:51
+msgid "Choose at least two outputs to play on"
+msgstr "Choisissez au moins deux sorties"
+
+#: src/widgets/new_group_dialog.rs:63 src/window.rs:137
+msgid "New Group"
+msgstr "Nouveau groupe"
+
+#: src/widgets/new_group_dialog.rs:88
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+#: src/widgets/new_group_dialog.rs:90
+msgid "Wired or built-in"
+msgstr "Filaire ou intégrée"
+
+#: src/window.rs:92 src/window.rs:845
+msgid "Search for Devices"
+msgstr "Rechercher des appareils"
+
+#: src/window.rs:96
+msgid "_About Bluesync"
+msgstr "À _propos de Bluesync"
+
+#: src/window.rs:101
+msgid "Main Menu"
+msgstr "Menu principal"
+
+#: src/window.rs:114
+msgid "Play on Several Speakers"
+msgstr "Diffusez sur plusieurs enceintes"
+
+#: src/window.rs:116
+msgid ""
+"Connect two or more speakers, then create a group to play your audio on all "
+"of them at once."
+msgstr "Connectez deux enceintes ou plus, puis créez un groupe pour diffuser le son sur toutes à la fois."
+
+#: src/window.rs:121
+msgid "_New Group"
+msgstr "_Nouveau groupe"
+
+#: src/window.rs:132
+msgid "No speakers yet. Search for devices to add one."
+msgstr "Aucune enceinte pour l’instant. Lancez une recherche pour en ajouter une."
+
+#: src/window.rs:150
+msgid "Searching…"
+msgstr "Recherche…"
+
+#: src/window.rs:153
+msgid "Nearby Devices"
+msgstr "Appareils à proximité"
+
+#: src/window.rs:154
+msgid "Put your speaker in pairing mode to see it here"
+msgstr "Mettez votre enceinte en mode association pour la voir ici"
+
+#: src/window.rs:356
+msgid "Not connected to the sound server"
+msgstr "Non connecté au serveur audio"
+
+#: src/window.rs:358
+msgid "The Bluetooth service is not running"
+msgstr "Le service Bluetooth n’est pas lancé"
+
+#: src/window.rs:360
+msgid "No Bluetooth adapter found"
+msgstr "Aucun adaptateur Bluetooth trouvé"
+
+#: src/window.rs:362
+msgid "Bluetooth is turned off"
+msgstr "Le Bluetooth est désactivé"
+
+#: src/window.rs:363
+msgid "_Turn On"
+msgstr "_Activer"
+
+#: src/window.rs:385
+#, rust-format
+msgid "Could not turn on Bluetooth: {}"
+msgstr "Impossible d’activer le Bluetooth : {}"
+
+#: src/window.rs:559
+#, rust-format
+msgid "Could not start “{}”"
+msgstr "Impossible de démarrer « {} »"
+
+#: src/window.rs:843
+msgid "Stop Searching"
+msgstr "Arrêter la recherche"
+
+#: src/window.rs:889
+#, rust-format
+msgid "Could not search for devices: {}"
+msgstr "Impossible de rechercher des appareils : {}"
+
+#: src/window.rs:1004
+#, rust-format
+msgid "Delete “{}”?"
+msgstr "Supprimer « {} » ?"
+
+#: src/window.rs:1006
+msgid "The speakers stay paired and can be used in other groups."
+msgstr "Les enceintes restent associées et peuvent être utilisées dans d’autres groupes."
+
+#: src/window.rs:1013
+msgid "_Delete"
+msgstr "_Supprimer"

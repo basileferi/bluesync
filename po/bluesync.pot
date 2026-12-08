@@ -1,0 +1,361 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the bluesync package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: bluesync\n"
+"Report-Msgid-Bugs-To: https://github.com/basileferi/bluesync/issues\n"
+"POT-Creation-Date: 2026-12-08 22:59+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: data/io.github.basileferi.Bluesync.desktop.in:2
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:7
+msgid "Bluesync"
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.desktop.in:3 src/main.rs:66
+msgid "Play audio on several Bluetooth speakers at the same time"
+msgstr ""
+
+#. Translators: Search terms to find this application. Do NOT translate or localize the semicolons. The list MUST also end with a semicolon.
+#: data/io.github.basileferi.Bluesync.desktop.in:5
+msgid "bluetooth;speaker;speakers;audio;sound;multiple;combine;sync;pipewire;"
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:8
+msgid "Play audio on several speakers at once"
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:10
+msgid ""
+"Bluesync pairs your Bluetooth speakers and groups them into a single output, "
+"so music, videos and games play on all of them at the same time."
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:15
+msgid "Find, pair and connect speakers without leaving the app"
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:16
+msgid "Combine two or more speakers into a group with one switch"
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:17
+msgid "Adjust the volume of the whole group or of each speaker"
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:18
+msgid "Fix echo between speakers with a per-speaker delay"
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:19
+msgid "Groups are saved and restored the next time you open the app"
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:21
+msgid ""
+"Bluesync works with PipeWire, the sound system of most current Linux "
+"distributions. Wired and built-in outputs can join a group too."
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:42
+msgid "A group of two speakers playing together"
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:46
+msgid "Per-speaker delay and group options"
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:69
+msgid "First release."
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:71
+msgid "Scan, pair and connect Bluetooth speakers"
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:72
+msgid "Speaker groups with master and per-speaker volume"
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:73
+msgid "Per-speaker delay to keep speakers in sync"
+msgstr ""
+
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:74
+msgid "English and French translations"
+msgstr ""
+
+#: src/bluetooth.rs:559
+msgid "Pairing was rejected by the device"
+msgstr ""
+
+#: src/bluetooth.rs:562
+msgid "The device did not respond. Make sure it is on and nearby"
+msgstr ""
+
+#: src/bluetooth.rs:565
+msgid "The operation is already in progress"
+msgstr ""
+
+#: src/bluetooth.rs:566
+msgid "Bluetooth is not ready"
+msgstr ""
+
+#: src/bluetooth.rs:568
+msgid "This device does not support this operation"
+msgstr ""
+
+#: src/main.rs:68
+msgid "translator-credits"
+msgstr ""
+
+#: src/widgets/device_row.rs:34
+msgid "More Options"
+msgstr ""
+
+#: src/widgets/device_row.rs:38
+msgid "_Forget Device"
+msgstr ""
+
+#: src/widgets/device_row.rs:79
+#, rust-format
+msgid "Connected · {}% battery"
+msgstr ""
+
+#: src/widgets/device_row.rs:80 src/widgets/group_card.rs:138
+#: src/widgets/group_card.rs:139
+msgid "Connected"
+msgstr ""
+
+#: src/widgets/device_row.rs:82
+msgid "Disconnect"
+msgstr ""
+
+#: src/widgets/device_row.rs:84
+msgid "Connect"
+msgstr ""
+
+#: src/widgets/device_row.rs:84 src/widgets/group_card.rs:140
+msgid "Not connected"
+msgstr ""
+
+#: src/widgets/device_row.rs:86
+msgid "Pair"
+msgstr ""
+
+#: src/widgets/device_row.rs:86
+msgid "Not paired"
+msgstr ""
+
+#: src/widgets/group_card.rs:57
+msgid "Play on this group"
+msgstr ""
+
+#: src/widgets/group_card.rs:66
+msgid "Volume"
+msgstr ""
+
+#: src/widgets/group_card.rs:108
+msgid "Starting…"
+msgstr ""
+
+#: src/widgets/group_card.rs:111
+#, rust-format
+msgid "Playing on {} speaker"
+msgid_plural "Playing on {} speakers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/widgets/group_card.rs:119
+msgid "Not the default output"
+msgstr ""
+
+#: src/widgets/group_card.rs:122
+msgid "Waiting for the speakers to connect"
+msgstr ""
+
+#: src/widgets/group_card.rs:124
+msgid "Off"
+msgstr ""
+
+#: src/widgets/group_card.rs:200
+msgid "Advanced Options"
+msgstr ""
+
+#: src/widgets/group_card.rs:201
+msgid "Speaker delay and behavior"
+msgstr ""
+
+#: src/widgets/group_card.rs:207
+#, rust-format
+msgid "Delay for {}"
+msgstr ""
+
+#: src/widgets/group_card.rs:209
+msgid "Milliseconds. Increase if this speaker plays too early"
+msgstr ""
+
+#: src/widgets/group_card.rs:219
+msgid "Use as Default Output"
+msgstr ""
+
+#: src/widgets/group_card.rs:220
+msgid "Switch all sound to this group when it starts"
+msgstr ""
+
+#: src/widgets/group_card.rs:229
+msgid "Start Automatically"
+msgstr ""
+
+#: src/widgets/group_card.rs:230
+msgid "Start this group when Bluesync opens"
+msgstr ""
+
+#: src/widgets/group_card.rs:239
+msgid "Name"
+msgstr ""
+
+#: src/widgets/group_card.rs:252
+msgid "Delete Group"
+msgstr ""
+
+#: src/widgets/new_group_dialog.rs:27 src/window.rs:1012
+msgid "_Cancel"
+msgstr ""
+
+#: src/widgets/new_group_dialog.rs:29
+msgid "C_reate"
+msgstr ""
+
+#: src/widgets/new_group_dialog.rs:42
+msgid "Group Name"
+msgstr ""
+
+#: src/widgets/new_group_dialog.rs:43
+msgid "Speaker Group"
+msgstr ""
+
+#: src/widgets/new_group_dialog.rs:50 src/window.rs:144
+msgid "Speakers"
+msgstr ""
+
+#: src/widgets/new_group_dialog.rs:51
+msgid "Choose at least two outputs to play on"
+msgstr ""
+
+#: src/widgets/new_group_dialog.rs:63 src/window.rs:137
+msgid "New Group"
+msgstr ""
+
+#: src/widgets/new_group_dialog.rs:88
+msgid "Bluetooth"
+msgstr ""
+
+#: src/widgets/new_group_dialog.rs:90
+msgid "Wired or built-in"
+msgstr ""
+
+#: src/window.rs:92 src/window.rs:845
+msgid "Search for Devices"
+msgstr ""
+
+#: src/window.rs:96
+msgid "_About Bluesync"
+msgstr ""
+
+#: src/window.rs:101
+msgid "Main Menu"
+msgstr ""
+
+#: src/window.rs:114
+msgid "Play on Several Speakers"
+msgstr ""
+
+#: src/window.rs:116
+msgid ""
+"Connect two or more speakers, then create a group to play your audio on all "
+"of them at once."
+msgstr ""
+
+#: src/window.rs:121
+msgid "_New Group"
+msgstr ""
+
+#: src/window.rs:132
+msgid "No speakers yet. Search for devices to add one."
+msgstr ""
+
+#: src/window.rs:150
+msgid "Searching…"
+msgstr ""
+
+#: src/window.rs:153
+msgid "Nearby Devices"
+msgstr ""
+
+#: src/window.rs:154
+msgid "Put your speaker in pairing mode to see it here"
+msgstr ""
+
+#: src/window.rs:356
+msgid "Not connected to the sound server"
+msgstr ""
+
+#: src/window.rs:358
+msgid "The Bluetooth service is not running"
+msgstr ""
+
+#: src/window.rs:360
+msgid "No Bluetooth adapter found"
+msgstr ""
+
+#: src/window.rs:362
+msgid "Bluetooth is turned off"
+msgstr ""
+
+#: src/window.rs:363
+msgid "_Turn On"
+msgstr ""
+
+#: src/window.rs:385
+#, rust-format
+msgid "Could not turn on Bluetooth: {}"
+msgstr ""
+
+#: src/window.rs:559
+#, rust-format
+msgid "Could not start “{}”"
+msgstr ""
+
+#: src/window.rs:843
+msgid "Stop Searching"
+msgstr ""
+
+#: src/window.rs:889
+#, rust-format
+msgid "Could not search for devices: {}"
+msgstr ""
+
+#: src/window.rs:1004
+#, rust-format
+msgid "Delete “{}”?"
+msgstr ""
+
+#: src/window.rs:1006
+msgid "The speakers stay paired and can be used in other groups."
+msgstr ""
+
+#: src/window.rs:1013
+msgid "_Delete"
+msgstr ""
