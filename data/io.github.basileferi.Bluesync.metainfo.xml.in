@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.basileferi.Bluesync</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+
+  <name>Bluesync</name>
+  <summary>Play audio on several speakers at once</summary>
+  <description>
+    <p>
+      Bluesync pairs your Bluetooth speakers and groups them into a single
+      output, so music, videos and games play on all of them at the same time.
+    </p>
+    <ul>
+      <li>Find, pair and connect speakers without leaving the app</li>
+      <li>Combine two or more speakers into a group with one switch</li>
+      <li>Adjust the volume of the whole group or of each speaker</li>
+      <li>Fix echo between speakers with a per-speaker delay</li>
+      <li>Groups are saved and restored the next time you open the app</li>
+    </ul>
+    <p>
+      Bluesync works with PipeWire, the sound system of most current Linux
+      distributions. Wired and built-in outputs can join a group too.
+    </p>
+  </description>
+
+  <developer id="io.github.basileferi">
+    <name translate="no">basileferi</name>
+  </developer>
+
+  <launchable type="desktop-id">io.github.basileferi.Bluesync.desktop</launchable>
+  <translation type="gettext">bluesync</translation>
+
+  <url type="homepage">https://github.com/basileferi/bluesync</url>
+  <url type="bugtracker">https://github.com/basileferi/bluesync/issues</url>
+  <url type="vcs-browser">https://github.com/basileferi/bluesync</url>
+  <url type="contribute">https://github.com/basileferi/bluesync/blob/main/CONTRIBUTING.md</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/basileferi/bluesync/main/data/screenshots/main.png</image>
+      <caption>A group of two speakers playing together</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/basileferi/bluesync/main/data/screenshots/advanced.png</image>
+      <caption>Per-speaker delay and group options</caption>
+    </screenshot>
+  </screenshots>
+
+  <content_rating type="oars-1.1"/>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#99c1f1</color>
+    <color type="primary" scheme_preference="dark">#1a5fb4</color>
+  </branding>
+
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+
+  <releases>
+    <release version="0.1.0" date="2026-12-08">
+      <description>
+        <p>First release.</p>
+        <ul>
+          <li>Scan, pair and connect Bluetooth speakers</li>
+          <li>Speaker groups with master and per-speaker volume</li>
+          <li>Per-speaker delay to keep speakers in sync</li>
+          <li>English and French translations</li>
+        </ul>
+      </description>
+    </release>
+  </releases>
+</component>

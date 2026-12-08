@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Bluesync
+Comment=Play audio on several Bluetooth speakers at the same time
+# Translators: Search terms to find this application. Do NOT translate or localize the semicolons. The list MUST also end with a semicolon.
+Keywords=bluetooth;speaker;speakers;audio;sound;multiple;combine;sync;pipewire;
+Exec=bluesync
+Icon=io.github.basileferi.Bluesync
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;GTK;
+StartupNotify=true

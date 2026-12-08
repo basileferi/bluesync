@@ -1,0 +1,13 @@
+option(
+  'profile',
+  type: 'combo',
+  choices: ['release', 'debug'],
+  value: 'release',
+  description: 'Cargo build profile',
+)
+option(
+  'offline',
+  type: 'boolean',
+  value: false,
+  description: 'Build with vendored crates only (used by Flatpak)',
+)

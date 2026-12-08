@@ -1,0 +1,32 @@
+project(
+  'bluesync',
+  version: '0.1.0',
+  license: 'Apache-2.0',
+  meson_version: '>= 1.0.0',
+)
+
+i18n = import('i18n')
+gnome = import('gnome')
+
+application_id = 'io.github.basileferi.Bluesync'
+
+dependency('gtk4', version: '>= 4.16')
+dependency('libadwaita-1', version: '>= 1.6')
+dependency('libpulse', version: '>= 15.0')
+dependency('libpulse-mainloop-glib', version: '>= 15.0')
+
+cargo = find_program('cargo')
+
+prefix = get_option('prefix')
+bindir = prefix / get_option('bindir')
+datadir = prefix / get_option('datadir')
+localedir = prefix / get_option('localedir')
+
+subdir('data')
+subdir('po')
+subdir('src')
+
+gnome.post_install(
+  gtk_update_icon_cache: true,
+  update_desktop_database: true,
+)
