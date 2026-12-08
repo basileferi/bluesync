@@ -1,0 +1,31 @@
+[package]
+name = "bluesync"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Play audio on several Bluetooth speakers at the same time"
+license = "Apache-2.0"
+repository = "https://github.com/basileferi/bluesync"
+readme = "README.md"
+keywords = ["bluetooth", "audio", "pipewire", "gtk", "gnome"]
+categories = ["multimedia::audio", "gui"]
+publish = false
+
+[dependencies]
+adw = { version = "0.9", package = "libadwaita", features = ["v1_6"] }
+async-channel = "2.5"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+gettext-rs = { version = "0.9", features = ["gettext-system"] }
+gtk = { version = "0.11", package = "gtk4", features = ["v4_16"] }
+libpulse-binding = "2.30"
+libpulse-glib-binding = "2.29"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+zbus = { version = "5", default-features = false, features = ["async-io"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

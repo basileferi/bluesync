@@ -1,0 +1,11 @@
+/target
+/_build
+/build
+/.flatpak-builder
+/.flatpak
+/repo
+*.flatpak
+*.mo
+*.swp
+.idea/
+.vscode/
