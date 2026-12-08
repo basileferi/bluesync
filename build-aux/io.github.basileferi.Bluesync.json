@@ -1,0 +1,39 @@
+{
+  "id": "io.github.basileferi.Bluesync",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "51",
+  "sdk": "org.gnome.Sdk",
+  "sdk-extensions": ["org.freedesktop.Sdk.Extension.rust-stable"],
+  "command": "bluesync",
+  "finish-args": [
+    "--share=ipc",
+    "--socket=fallback-x11",
+    "--socket=wayland",
+    "--device=dri",
+    "--socket=pulseaudio",
+    "--system-talk-name=org.bluez",
+    "--talk-name=org.gnome.SettingsDaemon.Rfkill"
+  ],
+  "build-options": {
+    "append-path": "/usr/lib/sdk/rust-stable/bin",
+    "build-args": ["--share=network"],
+    "env": {
+      "CARGO_HOME": "/run/build/bluesync/cargo",
+      "RUST_BACKTRACE": "1"
+    }
+  },
+  "cleanup": ["/include", "/lib/pkgconfig", "*.a", "*.la"],
+  "modules": [
+    {
+      "name": "bluesync",
+      "buildsystem": "meson",
+      "sources": [
+        {
+          "type": "dir",
+          "path": "..",
+          "skip": ["target", "_build", ".flatpak-builder", "repo"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: >
+          dnf install -y --setopt=install_weak_deps=False
+          cargo clippy rustfmt gcc pkgconf
+          gtk4-devel libadwaita-devel pulseaudio-libs-devel gettext-devel
+          meson ninja-build desktop-file-utils appstream
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ hashFiles('Cargo.lock') }}
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Unit tests
+        run: cargo test --locked
+
+      - name: Validate translations, desktop file and metainfo
+        run: |
+          meson setup _build
+          meson test -C _build --print-errorlogs validate-desktop validate-metainfo
+          for po in po/*.po; do msgfmt --check --output-file=/dev/null "$po"; done
+
+  flatpak:
+    name: Flatpak
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
+        with:
+          bundle: bluesync.flatpak
+          manifest-path: build-aux/io.github.basileferi.Bluesync.json
+          cache-key: flatpak-builder-${{ github.sha }}

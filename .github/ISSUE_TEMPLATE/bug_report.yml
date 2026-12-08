@@ -1,0 +1,50 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Bluesync version
+      description: Shown in Main Menu → About Bluesync.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution and desktop
+      placeholder: Fedora 45, GNOME 51
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installed from
+      options:
+        - Flatpak bundle (GitHub release)
+        - Built from source
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: speakers
+    attributes:
+      label: Speakers
+      description: Brand and model of the speakers involved.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Run `BLUESYNC_LOG=bluesync=debug bluesync` (or
+        `flatpak run --env=BLUESYNC_LOG=bluesync=debug io.github.basileferi.Bluesync`)
+        and paste the output, plus `pactl list short sinks`.
+      render: text

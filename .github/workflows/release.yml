@@ -1,0 +1,30 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  flatpak:
+    name: Build and publish Flatpak bundle
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
+        with:
+          bundle: bluesync.flatpak
+          manifest-path: build-aux/io.github.basileferi.Bluesync.json
+          cache-key: flatpak-builder-${{ github.sha }}
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: bluesync.flatpak
+          generate_release_notes: true
