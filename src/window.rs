@@ -14,7 +14,7 @@ use gtk::{gio, glib};
 use crate::audio::{Audio, AudioEvent, Sink, Snapshot, group_sink_name};
 use crate::bluetooth::{Adapter, Bluetooth, BtEvent, Device};
 use crate::i18n::gettext_f;
-use crate::store::{Group, Member, Store};
+use crate::store::{AppRule, Group, Member, Store};
 use crate::widgets::group_card::{GroupActions, GroupOutput, GroupStatus};
 use crate::widgets::{DeviceRow, GroupCard, NewGroupDialog, device_row};
 
@@ -85,7 +85,9 @@ pub struct Window {
     apps_signature: RefCell<Vec<String>>,
     /// Output each entry of the application menus stands for, `None` being
     /// the default output.
-    app_targets: RefCell<Vec<Option<String>>>,
+    app_targets: RefCell<Vec<Option<Member>>>,
+    /// Streams asked to move to their saved output, and where.
+    rule_moves: RefCell<HashSet<(u32, String)>>,
 }
 
 /// A stream muted while its group restarts.
@@ -97,11 +99,20 @@ struct HeldStream {
     follows_default: bool,
 }
 
+/// An application, as listed in the Applications section.
+#[derive(Clone)]
+struct AppInfo {
+    key: String,
+    name: String,
+    icon: Option<String>,
+}
+
 /// Menu to choose where an application plays.
 struct AppRow {
-    key: String,
+    app: AppInfo,
     row: adw::ComboRow,
     handler: glib::SignalHandlerId,
+    forget: gtk::Button,
 }
 
 impl Window {
@@ -299,6 +310,7 @@ impl Window {
             app_rows: RefCell::default(),
             apps_signature: RefCell::default(),
             app_targets: RefCell::default(),
+            rule_moves: RefCell::default(),
         });
 
         this.connect_signals(&forget_action, &preferences_action);
@@ -505,6 +517,7 @@ impl Window {
                 }
                 self.reconcile();
                 self.release_held_streams(false);
+                self.apply_app_rules();
                 self.refresh_groups_ui();
                 self.refresh_apps_ui();
             }
@@ -795,8 +808,8 @@ impl Window {
 
     // ----- Applications -----
 
-    /// Lists the applications playing sound, each with a menu to choose the
-    /// output it plays on.
+    /// Lists the applications playing sound and the ones with a saved
+    /// output, each with a menu to choose the output it plays on.
     fn refresh_apps_ui(self: &Rc<Self>) {
         if !Audio::CAN_ROUTE_APPS {
             return;
@@ -805,29 +818,52 @@ impl Window {
         let store = self.store.borrow();
 
         // One entry per application, even when it plays several streams.
-        let mut apps: Vec<(&str, &str, Option<&str>)> = Vec::new();
+        let mut apps: Vec<AppInfo> = store
+            .app_rules
+            .iter()
+            .map(|rule| AppInfo {
+                key: rule.app_key.clone(),
+                name: rule.app_name.clone(),
+                icon: rule.icon.clone(),
+            })
+            .collect();
         for stream in &snapshot.streams {
-            if !apps.iter().any(|(key, ..)| *key == stream.app_key) {
-                apps.push((&stream.app_key, &stream.app, stream.icon.as_deref()));
+            if !apps.iter().any(|app| app.key == stream.app_key) {
+                apps.push(AppInfo {
+                    key: stream.app_key.clone(),
+                    name: stream.app.clone(),
+                    icon: stream.icon.clone(),
+                });
             }
         }
-        apps.sort_by_key(|(_, name, _)| name.to_lowercase());
+        apps.sort_by_key(|app| app.name.to_lowercase());
 
-        // Groups first, then the other outputs.
-        let mut targets: Vec<(Option<String>, String)> = vec![(None, gettext("Default Output"))];
+        // Groups first, then the other outputs, then saved outputs that are
+        // not connected.
+        let mut targets: Vec<(Option<Member>, String)> = vec![(None, gettext("Default Output"))];
         let mut sinks: Vec<&Sink> = snapshot.sinks.iter().collect();
         sinks.sort_by_key(|s| (s.group_id().is_none(), s.description.to_lowercase()));
         for sink in sinks {
-            let label = sink
-                .group_id()
-                .and_then(|id| store.group(id))
-                .map_or_else(|| sink.description.clone(), |g| g.name.clone());
-            targets.push((Some(sink.name.clone()), label));
+            let mut member = sink.to_member();
+            if let Some(group) = sink.group_id().and_then(|id| store.group(id)) {
+                member.label.clone_from(&group.name);
+            }
+            let label = member.label.clone();
+            targets.push((Some(member), label));
+        }
+        for rule in &store.app_rules {
+            let known = targets
+                .iter()
+                .any(|(t, _)| t.as_ref().is_some_and(|t| t.same_output(&rule.target)));
+            if !known {
+                let label = gettext_f("{} (not connected)", &[&rule.target.label]);
+                targets.push((Some(rule.target.clone()), label));
+            }
         }
 
         let signature: Vec<String> = apps
             .iter()
-            .map(|(key, name, _)| format!("{key}\u{1f}{name}"))
+            .map(|app| format!("{}\u{1f}{}", app.key, app.name))
             .chain(targets.iter().map(|(_, label)| label.clone()))
             .collect();
         if *self.apps_signature.borrow() != signature {
@@ -836,71 +872,150 @@ impl Window {
             for old in rows.drain(..) {
                 self.apps_list.remove(&old.row);
             }
-            for (key, name, icon) in &apps {
-                let row = adw::ComboRow::builder()
-                    .title(*name)
-                    .use_markup(false)
-                    .model(&gtk::StringList::new(&labels))
-                    .build();
-                row.add_prefix(&gtk::Image::from_icon_name(
-                    icon.unwrap_or("application-x-executable-symbolic"),
-                ));
-                let weak = Rc::downgrade(self);
-                let app_key = (*key).to_owned();
-                let handler = row.connect_selected_notify(move |row| {
-                    if let Some(this) = weak.upgrade() {
-                        this.route_app(&app_key, row.selected() as usize);
-                    }
-                });
-                self.apps_list.append(&row);
-                rows.push(AppRow {
-                    key: (*key).to_owned(),
-                    row,
-                    handler,
-                });
+            for app in apps {
+                rows.push(self.app_row(app, &labels));
             }
             self.app_targets
-                .replace(targets.into_iter().map(|(name, _)| name).collect());
+                .replace(targets.into_iter().map(|(target, _)| target).collect());
             self.apps_signature.replace(signature);
         }
 
         let targets = self.app_targets.borrow();
-        for app in self.app_rows.borrow().iter() {
+        for row in self.app_rows.borrow().iter() {
+            let rule = store.app_rule(&row.app.key);
             let current = snapshot
                 .streams
                 .iter()
-                .find(|s| s.app_key == app.key)
-                .and_then(|s| s.sink.clone());
-            let selected = if current.is_some() && current == snapshot.default_sink {
-                0
-            } else {
-                targets.iter().position(|t| *t == current).unwrap_or(0)
+                .find(|s| s.app_key == row.app.key)
+                .and_then(|s| s.sink.as_deref());
+            let selected = match (rule, current) {
+                (Some(rule), _) => targets
+                    .iter()
+                    .position(|t| t.as_ref().is_some_and(|t| t.same_output(&rule.target))),
+                (None, Some(sink)) if snapshot.default_sink.as_deref() != Some(sink) => targets
+                    .iter()
+                    .position(|t| t.as_ref().is_some_and(|t| t.sink_name == sink)),
+                _ => None,
             };
-            app.row.block_signal(&app.handler);
-            app.row.set_selected(selected as u32);
-            app.row.unblock_signal(&app.handler);
+            row.row.block_signal(&row.handler);
+            row.row.set_selected(selected.unwrap_or(0) as u32);
+            row.row.unblock_signal(&row.handler);
+            row.forget.set_visible(rule.is_some());
+            row.row.set_subtitle(&if current.is_some() {
+                String::new()
+            } else {
+                gettext("Not playing")
+            });
         }
     }
 
-    /// Sends every stream of an application to the output of menu entry
-    /// `index`. The sound server remembers the choice for that application.
-    fn route_app(&self, app_key: &str, index: usize) {
-        let snapshot = self.snapshot.borrow();
-        let target = match self.app_targets.borrow().get(index) {
-            Some(Some(name)) => name.clone(),
-            // Moving a stream to the default output makes it follow the
-            // default again.
-            Some(None) => match &snapshot.default_sink {
-                Some(name) => name.clone(),
-                None => return,
-            },
-            None => return,
+    fn app_row(self: &Rc<Self>, app: AppInfo, labels: &[&str]) -> AppRow {
+        let row = adw::ComboRow::builder()
+            .title(&app.name)
+            .use_markup(false)
+            .model(&gtk::StringList::new(labels))
+            .build();
+        row.add_prefix(&gtk::Image::from_icon_name(
+            app.icon
+                .as_deref()
+                .unwrap_or("application-x-executable-symbolic"),
+        ));
+        let forget = gtk::Button::builder()
+            .icon_name("edit-clear-symbolic")
+            .tooltip_text(gettext("Forget the Output of This App"))
+            .valign(gtk::Align::Center)
+            .css_classes(["flat"])
+            .build();
+        row.add_suffix(&forget);
+
+        let weak = Rc::downgrade(self);
+        let info = app.clone();
+        let handler = row.connect_selected_notify(move |row| {
+            if let Some(this) = weak.upgrade() {
+                this.route_app(&info, row.selected() as usize);
+            }
+        });
+        let weak = Rc::downgrade(self);
+        let info = app.clone();
+        forget.connect_clicked(move |_| {
+            if let Some(this) = weak.upgrade() {
+                this.route_app(&info, 0);
+            }
+        });
+        self.apps_list.append(&row);
+        AppRow {
+            app,
+            row,
+            handler,
+            forget,
+        }
+    }
+
+    /// Sends an application to the output of menu entry `index` from now
+    /// on, or back to the default output for the first entry.
+    fn route_app(self: &Rc<Self>, app: &AppInfo, index: usize) {
+        let Some(target) = self.app_targets.borrow().get(index).cloned() else {
+            return;
         };
-        for stream in snapshot.streams.iter().filter(|s| s.app_key == app_key) {
-            if stream.sink.as_deref() != Some(target.as_str()) || index == 0 {
-                self.audio().move_stream(stream.id, &target);
+        match target {
+            Some(member) => {
+                tracing::info!("sending {} to {}", app.name, member.label);
+                self.store.borrow_mut().set_app_rule(AppRule {
+                    app_key: app.key.clone(),
+                    app_name: app.name.clone(),
+                    icon: app.icon.clone(),
+                    target: member,
+                });
+                self.apply_app_rules();
+            }
+            None => {
+                tracing::info!("sending {} to the default output", app.name);
+                self.store.borrow_mut().remove_app_rule(&app.key);
+                // Moving a stream to the default output makes it follow the
+                // default again.
+                let snapshot = self.snapshot.borrow();
+                if let Some(default) = &snapshot.default_sink {
+                    for stream in snapshot.streams.iter().filter(|s| s.app_key == app.key) {
+                        self.audio().move_stream(stream.id, default);
+                    }
+                }
             }
         }
+        self.schedule_save();
+        // This may run from a menu of the list, which must not be rebuilt
+        // while it reports the change.
+        let weak = Rc::downgrade(self);
+        glib::idle_add_local_once(move || {
+            if let Some(this) = weak.upgrade() {
+                this.refresh_apps_ui();
+            }
+        });
+    }
+
+    /// Moves the streams of applications with a saved output to it, when it
+    /// is connected.
+    fn apply_app_rules(&self) {
+        let snapshot = self.snapshot.borrow();
+        let store = self.store.borrow();
+        let mut pending = HashSet::new();
+        for stream in &snapshot.streams {
+            let Some(sink) = store
+                .app_rule(&stream.app_key)
+                .and_then(|rule| snapshot.member_sink(&rule.target))
+            else {
+                continue;
+            };
+            if stream.sink.as_deref() == Some(sink.name.as_str()) {
+                continue;
+            }
+            let key = (stream.id, sink.name.clone());
+            // Ask once; the next snapshot shows whether it worked.
+            if !self.rule_moves.borrow().contains(&key) {
+                self.audio().move_stream(stream.id, &sink.name);
+            }
+            pending.insert(key);
+        }
+        self.rule_moves.replace(pending);
     }
 
     // ----- Preferences -----
