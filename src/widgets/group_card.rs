@@ -22,6 +22,8 @@ pub trait GroupActions {
     fn set_output_volume(self: Rc<Self>, sink_name: &str, value: f64);
     fn set_member_delay(self: Rc<Self>, id: &str, member: usize, delay_ms: u32);
     fn set_make_default(self: Rc<Self>, id: &str, value: bool);
+    /// Makes the running group the default output right now.
+    fn use_as_output(self: Rc<Self>, id: &str);
     fn set_auto_activate(self: Rc<Self>, id: &str, value: bool);
     fn rename_group(self: Rc<Self>, id: &str, name: String);
     fn delete_group(self: Rc<Self>, id: &str);
@@ -79,6 +81,7 @@ struct OutputRow {
 pub struct GroupCard {
     pub id: String,
     pub root: adw::PreferencesGroup,
+    use_button: gtk::Button,
     switch: gtk::Switch,
     switch_handler: glib::SignalHandlerId,
     master: VolumeRow,
@@ -104,7 +107,31 @@ impl GroupCard {
             switch.connect_active_notify(with_actions(&actions, &id, |a, id, s: &gtk::Switch| {
                 a.set_group_enabled(id, s.is_active());
             }));
-        root.set_header_suffix(Some(&switch));
+        // Shown when another output took over, for example after picking
+        // one in the system's sound settings.
+        let use_button = gtk::Button::builder()
+            .label(gettext("Use as Output"))
+            .valign(gtk::Align::Center)
+            .visible(false)
+            .css_classes(["suggested-action"])
+            .build();
+        use_button.connect_clicked(with_actions(&actions, &id, |a, id, _: &gtk::Button| {
+            a.use_as_output(id);
+        }));
+        let delete = gtk::Button::builder()
+            .icon_name("user-trash-symbolic")
+            .tooltip_text(gettext("Delete Group"))
+            .valign(gtk::Align::Center)
+            .css_classes(["flat"])
+            .build();
+        delete.connect_clicked(with_actions(&actions, &id, |a, id, _: &gtk::Button| {
+            a.delete_group(id);
+        }));
+        let header = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        header.append(&use_button);
+        header.append(&delete);
+        header.append(&switch);
+        root.set_header_suffix(Some(&header));
 
         let master = volume_row(
             &gettext("Volume"),
@@ -133,6 +160,7 @@ impl GroupCard {
         Rc::new(Self {
             id,
             root,
+            use_button,
             switch,
             switch_handler,
             master,
@@ -156,6 +184,8 @@ impl GroupCard {
         self.switch.set_active(group.enabled);
         self.switch.unblock_signal(&self.switch_handler);
         self.switch.set_sensitive(!status.busy);
+        self.use_button
+            .set_visible(status.active && !status.busy && !status.is_default);
 
         let selected = status.outputs.iter().filter(|o| o.selected).count();
         let present = status
@@ -393,15 +423,6 @@ fn advanced_options(group: &Group, actions: &Weak<dyn GroupActions>) -> adw::Exp
         }
     }));
     expander.add_row(&rename);
-
-    let delete = adw::ButtonRow::builder()
-        .title(gettext("Delete Group"))
-        .css_classes(["destructive-action"])
-        .build();
-    delete.connect_activated(with_actions(actions, id, |a, id, _: &adw::ButtonRow| {
-        a.delete_group(id);
-    }));
-    expander.add_row(&delete);
 
     expander
 }

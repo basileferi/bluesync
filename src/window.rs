@@ -1252,6 +1252,10 @@ impl GroupActions for Window {
         }
     }
 
+    fn use_as_output(self: Rc<Self>, id: &str) {
+        self.audio().set_default_sink(&group_sink_name(id));
+    }
+
     fn set_auto_activate(self: Rc<Self>, id: &str, value: bool) {
         let this = self;
         if let Some(group) = this.store.borrow_mut().group_mut(id) {
