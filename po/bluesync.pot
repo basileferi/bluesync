@@ -7,8 +7,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: bluesync\n"
-"Report-Msgid-Bugs-To: https://github.com/basileferi/bluesync/issues\n"
-"POT-Creation-Date: 2026-12-08 22:59+0100\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 22:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -23,7 +23,7 @@ msgstr ""
 msgid "Bluesync"
 msgstr ""
 
-#: data/io.github.basileferi.Bluesync.desktop.in:3 src/main.rs:66
+#: data/io.github.basileferi.Bluesync.desktop.in:3 src/main.rs:72
 msgid "Play audio on several Bluetooth speakers at the same time"
 msgstr ""
 
@@ -96,27 +96,31 @@ msgstr ""
 msgid "English and French translations"
 msgstr ""
 
-#: src/bluetooth.rs:559
+#: data/io.github.basileferi.Bluesync.metainfo.xml.in:75
+msgid "Available as an AppImage and a Flatpak"
+msgstr ""
+
+#: src/bluetooth/bluez.rs:516
 msgid "Pairing was rejected by the device"
 msgstr ""
 
-#: src/bluetooth.rs:562
+#: src/bluetooth/bluez.rs:519 src/bluetooth/iobluetooth.rs:128
 msgid "The device did not respond. Make sure it is on and nearby"
 msgstr ""
 
-#: src/bluetooth.rs:565
+#: src/bluetooth/bluez.rs:522
 msgid "The operation is already in progress"
 msgstr ""
 
-#: src/bluetooth.rs:566
+#: src/bluetooth/bluez.rs:523
 msgid "Bluetooth is not ready"
 msgstr ""
 
-#: src/bluetooth.rs:568
+#: src/bluetooth/bluez.rs:525 src/bluetooth/iobluetooth.rs:116
 msgid "This device does not support this operation"
 msgstr ""
 
-#: src/main.rs:68
+#: src/main.rs:74
 msgid "translator-credits"
 msgstr ""
 
@@ -230,7 +234,7 @@ msgstr ""
 msgid "Delete Group"
 msgstr ""
 
-#: src/widgets/new_group_dialog.rs:27 src/window.rs:1012
+#: src/widgets/new_group_dialog.rs:27 src/window.rs:954
 msgid "_Cancel"
 msgstr ""
 
@@ -246,7 +250,7 @@ msgstr ""
 msgid "Speaker Group"
 msgstr ""
 
-#: src/widgets/new_group_dialog.rs:50 src/window.rs:144
+#: src/widgets/new_group_dialog.rs:50 src/window.rs:147
 msgid "Speakers"
 msgstr ""
 
@@ -254,7 +258,7 @@ msgstr ""
 msgid "Choose at least two outputs to play on"
 msgstr ""
 
-#: src/widgets/new_group_dialog.rs:63 src/window.rs:137
+#: src/widgets/new_group_dialog.rs:63 src/window.rs:140
 msgid "New Group"
 msgstr ""
 
@@ -266,15 +270,15 @@ msgstr ""
 msgid "Wired or built-in"
 msgstr ""
 
-#: src/window.rs:92 src/window.rs:845
+#: src/window.rs:88 src/window.rs:786
 msgid "Search for Devices"
 msgstr ""
 
-#: src/window.rs:96
+#: src/window.rs:93
 msgid "_About Bluesync"
 msgstr ""
 
-#: src/window.rs:101
+#: src/window.rs:98
 msgid "Main Menu"
 msgstr ""
 
@@ -296,66 +300,74 @@ msgstr ""
 msgid "No speakers yet. Search for devices to add one."
 msgstr ""
 
-#: src/window.rs:150
-msgid "Searching…"
+#: src/window.rs:134
+msgid "No speakers yet. Pair one in Bluetooth Settings."
 msgstr ""
 
 #: src/window.rs:153
+msgid "Searching…"
+msgstr ""
+
+#: src/window.rs:156
 msgid "Nearby Devices"
 msgstr ""
 
-#: src/window.rs:154
+#: src/window.rs:157
 msgid "Put your speaker in pairing mode to see it here"
 msgstr ""
 
-#: src/window.rs:356
+#: src/window.rs:357
 msgid "Not connected to the sound server"
 msgstr ""
 
-#: src/window.rs:358
+#: src/window.rs:359
 msgid "The Bluetooth service is not running"
 msgstr ""
 
-#: src/window.rs:360
+#: src/window.rs:361
 msgid "No Bluetooth adapter found"
 msgstr ""
 
-#: src/window.rs:362
+#: src/window.rs:363
 msgid "Bluetooth is turned off"
 msgstr ""
 
-#: src/window.rs:363
+#: src/window.rs:364
 msgid "_Turn On"
 msgstr ""
 
-#: src/window.rs:385
+#: src/window.rs:386
 #, rust-format
 msgid "Could not turn on Bluetooth: {}"
 msgstr ""
 
-#: src/window.rs:559
+#: src/window.rs:549
 #, rust-format
 msgid "Could not start “{}”"
 msgstr ""
 
-#: src/window.rs:843
+#: src/window.rs:784
 msgid "Stop Searching"
 msgstr ""
 
-#: src/window.rs:889
+#: src/window.rs:830
 #, rust-format
 msgid "Could not search for devices: {}"
 msgstr ""
 
-#: src/window.rs:1004
+#: src/window.rs:946
 #, rust-format
 msgid "Delete “{}”?"
 msgstr ""
 
-#: src/window.rs:1006
+#: src/window.rs:948
 msgid "The speakers stay paired and can be used in other groups."
 msgstr ""
 
-#: src/window.rs:1013
+#: src/window.rs:955
 msgid "_Delete"
+msgstr ""
+
+#: src/window.rs:983
+msgid "Bluetooth Settings"
 msgstr ""
