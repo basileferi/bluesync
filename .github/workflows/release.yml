@@ -23,6 +23,27 @@ jobs:
           name: appimage
           path: dist/*.AppImage*
 
+  macos:
+    name: macOS
+    runs-on: macos-15
+    env:
+      GETTEXT_DIR: /opt/homebrew/opt/gettext
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: >
+          brew install gtk4 libadwaita gettext meson pkgconf librsvg
+          adwaita-icon-theme dylibbundler
+
+      - name: Build app bundle
+        run: sh build-aux/macos-bundle.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/Bluesync-macOS-arm64.dmg
+
   flatpak:
     name: Flatpak
     runs-on: ubuntu-latest
@@ -46,7 +67,7 @@ jobs:
 
   publish:
     name: Publish release
-    needs: [appimage, flatpak]
+    needs: [appimage, flatpak, macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
