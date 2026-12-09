@@ -64,7 +64,7 @@ jobs:
         run: cargo build --locked
 
       - name: Clippy
-        run: cargo clippy --all-targets --locked
+        run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Unit tests
         run: cargo test --locked
