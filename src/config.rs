@@ -14,11 +14,18 @@ const LOCALEDIR: &str = match option_env!("BLUESYNC_LOCALEDIR") {
 
 /// Translation directory, overridable at run time for development.
 ///
-/// Inside an AppImage the install prefix does not exist on the host, so the
-/// translations bundled in the image are used instead.
+/// Inside an AppImage or a macOS app bundle the install prefix does not
+/// exist on the host, so the translations bundled with the app are used.
 pub fn localedir() -> String {
     if let Ok(dir) = std::env::var("BLUESYNC_LOCALEDIR") {
         return dir;
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(resources) = crate::bundle::resources() {
+        return resources
+            .join("share/locale")
+            .to_string_lossy()
+            .into_owned();
     }
     std::env::var_os("APPDIR")
         .map(|appdir| std::path::Path::new(&appdir).join("share/locale"))

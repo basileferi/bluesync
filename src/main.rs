@@ -3,6 +3,8 @@
 
 mod audio;
 mod bluetooth;
+#[cfg(target_os = "macos")]
+mod bundle;
 mod config;
 mod i18n;
 mod logging;
@@ -22,6 +24,8 @@ fn main() -> glib::ExitCode {
         os_name(),
         std::env::consts::ARCH
     );
+    #[cfg(target_os = "macos")]
+    bundle::setup();
     i18n::init();
     glib::set_application_name("Bluesync");
 
@@ -83,7 +87,7 @@ fn os_name() -> String {
 /// System details and recent log lines, to attach to bug reports.
 fn debug_info() -> String {
     let mut info = format!(
-        "Bluesync {}\nSystem: {} ({})\nGTK {}.{}.{}, libadwaita {}.{}.{}\nLanguages: {}\n\nRecent log:\n",
+        "Bluesync {}\nSystem: {} ({})\nGTK {}.{}.{}, libadwaita {}.{}.{}\nLanguages: {}\nSettings: {}\n\nRecent log:\n",
         config::VERSION,
         os_name(),
         std::env::consts::ARCH,
@@ -94,6 +98,7 @@ fn debug_info() -> String {
         adw::minor_version(),
         adw::micro_version(),
         glib::language_names().join(", "),
+        store::Store::path().display(),
     );
     for line in logging::recent_lines() {
         info.push_str(&line);

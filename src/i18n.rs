@@ -17,6 +17,14 @@ pub fn init() {
     }
     let _ = gettextrs::bind_textdomain_codeset(config::GETTEXT_PACKAGE, "UTF-8");
     let _ = gettextrs::textdomain(config::GETTEXT_PACKAGE);
+    // GTK and libadwaita look for their translations where Homebrew
+    // installed them; the app bundle carries its own copies.
+    #[cfg(target_os = "macos")]
+    if crate::bundle::resources().is_some() {
+        for domain in ["gtk40", "libadwaita"] {
+            let _ = gettextrs::bindtextdomain(domain, config::localedir());
+        }
+    }
 }
 
 /// Apps opened from the Finder get no locale environment variables, so take
