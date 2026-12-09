@@ -92,6 +92,8 @@ impl Snapshot {
 #[derive(Debug)]
 pub enum AudioEvent {
     Connected,
+    /// The sound server went away. Core Audio is always there.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     Disconnected,
     Updated(Snapshot),
 }
