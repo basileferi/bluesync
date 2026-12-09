@@ -27,6 +27,11 @@ libpulse-binding = "2.30"
 libpulse-glib-binding = "2.29"
 zbus = { version = "5", default-features = false, features = ["async-io"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-audio = "0.3"
+objc2-core-audio-types = "0.3"
+objc2-core-foundation = "0.3"
+
 [profile.release]
 lto = true
 codegen-units = 1
