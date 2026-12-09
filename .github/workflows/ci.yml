@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     container: registry.fedoraproject.org/fedora:45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install dependencies
         run: >
@@ -24,7 +24,7 @@ jobs:
           gtk4-devel libadwaita-devel pulseaudio-libs-devel gettext-devel
           meson ninja-build desktop-file-utils appstream
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -54,9 +54,22 @@ jobs:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
       options: --privileged
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
         with:
-          bundle: bluesync.flatpak
+          bundle: Bluesync-x86_64.flatpak
           manifest-path: build-aux/io.github.basileferi.Bluesync.json
           cache-key: flatpak-builder-${{ github.sha }}
+
+  appimage:
+    name: AppImage
+    runs-on: ubuntu-latest
+    container: docker.io/library/archlinux:latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build AppImage
+        run: sh build-aux/appimage.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appimage
+          path: dist/*
