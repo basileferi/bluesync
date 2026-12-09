@@ -12,8 +12,10 @@ application_id = 'io.github.basileferi.Bluesync'
 
 dependency('gtk4', version: '>= 4.16')
 dependency('libadwaita-1', version: '>= 1.6')
-dependency('libpulse', version: '>= 15.0')
-dependency('libpulse-mainloop-glib', version: '>= 15.0')
+if host_machine.system() != 'darwin'
+  dependency('libpulse', version: '>= 15.0')
+  dependency('libpulse-mainloop-glib', version: '>= 15.0')
+endif
 
 cargo = find_program('cargo')
 

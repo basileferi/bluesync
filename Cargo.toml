@@ -17,12 +17,14 @@ async-channel = "2.5"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 gettext-rs = { version = "0.9", features = ["gettext-system"] }
 gtk = { version = "0.11", package = "gtk4", features = ["v4_16"] }
-libpulse-binding = "2.30"
-libpulse-glib-binding = "2.29"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+libpulse-binding = "2.30"
+libpulse-glib-binding = "2.29"
 zbus = { version = "5", default-features = false, features = ["async-io"] }
 
 [profile.release]
