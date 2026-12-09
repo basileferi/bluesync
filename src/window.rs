@@ -5,7 +5,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use gettextrs::gettext;
@@ -14,8 +14,8 @@ use gtk::{gio, glib};
 use crate::audio::{Audio, AudioEvent, Sink, Snapshot, group_sink_name};
 use crate::bluetooth::{Adapter, Bluetooth, BtEvent, Device};
 use crate::i18n::gettext_f;
-use crate::store::{Group, Store};
-use crate::widgets::group_card::{GroupActions, GroupStatus};
+use crate::store::{Group, Member, Store};
+use crate::widgets::group_card::{GroupActions, GroupOutput, GroupStatus};
 use crate::widgets::{DeviceRow, GroupCard, NewGroupDialog, device_row};
 
 /// How long a scan runs before it stops by itself. Scanning reduces the
@@ -24,6 +24,11 @@ const SCAN_DURATION: Duration = Duration::from_secs(30);
 /// Time allowed for a freshly loaded group to show up in the sink list.
 const LOAD_GRACE: Duration = Duration::from_secs(3);
 const SAVE_DELAY: Duration = Duration::from_millis(500);
+/// Longest time streams stay muted while a group restarts.
+const HOLD_LIMIT: Duration = Duration::from_secs(5);
+
+/// Interface languages: code and name, written in that language.
+const LANGUAGES: [(&str, &str); 2] = [("en", "English"), ("fr", "Français")];
 
 #[derive(Clone, Copy, PartialEq)]
 enum BannerKind {
@@ -42,8 +47,9 @@ pub struct Window {
     scan_button: gtk::Button,
     scan_stack: gtk::Stack,
     groups_box: gtk::Box,
+    groups_header: adw::PreferencesGroup,
     empty_groups: adw::StatusPage,
-    new_group_button: gtk::Button,
+    apps_list: gtk::ListBox,
     speakers_list: gtk::ListBox,
     nearby_group: adw::PreferencesGroup,
     nearby_spinner: adw::Spinner,
@@ -70,6 +76,32 @@ pub struct Window {
     cards_signature: RefCell<Vec<String>>,
     loading: RefCell<HashSet<String>>,
     unloading: RefCell<HashSet<String>>,
+    /// Outputs each running group was started with, by group id.
+    loaded_members: RefCell<HashMap<String, Vec<String>>>,
+    /// Streams muted while their group restarts, by group id.
+    held_streams: RefCell<HashMap<String, (Vec<HeldStream>, Instant)>>,
+
+    app_rows: RefCell<Vec<AppRow>>,
+    apps_signature: RefCell<Vec<String>>,
+    /// Output each entry of the application menus stands for, `None` being
+    /// the default output.
+    app_targets: RefCell<Vec<Option<String>>>,
+}
+
+/// A stream muted while its group restarts.
+struct HeldStream {
+    id: u32,
+    /// The stream plays on the default output rather than on the group by
+    /// name. The sound server brings it back by itself, and moving it by
+    /// hand could tie it to the group for good.
+    follows_default: bool,
+}
+
+/// Menu to choose where an application plays.
+struct AppRow {
+    key: String,
+    row: adw::ComboRow,
+    handler: glib::SignalHandlerId,
 }
 
 impl Window {
@@ -90,6 +122,7 @@ impl Window {
             .build();
 
         let menu = gio::Menu::new();
+        menu.append(Some(&gettext("_Preferences")), Some("win.preferences"));
         menu.append(Some(&gettext("_About Bluesync")), Some("app.about"));
         let menu_button = gtk::MenuButton::builder()
             .icon_name("open-menu-symbolic")
@@ -111,9 +144,9 @@ impl Window {
         let groups_box = gtk::Box::new(gtk::Orientation::Vertical, 24);
         let empty_groups = adw::StatusPage::builder()
             .icon_name("audio-speakers-symbolic")
-            .title(gettext("Play on Several Speakers"))
+            .title(gettext("Play on Several Outputs"))
             .description(gettext(
-                "Connect two or more speakers, then create a group to play your audio on all of them at once.",
+                "Create a group to play your audio on several outputs at once: Bluetooth speakers, headphones, USB or HDMI.",
             ))
             .css_classes(["compact"])
             .child(
@@ -127,12 +160,6 @@ impl Window {
             )
             .build();
 
-        // Paired speakers.
-        let speakers_list = device_list(&if Bluetooth::CAN_DISCOVER {
-            gettext("No speakers yet. Search for devices to add one.")
-        } else {
-            gettext("No speakers yet. Pair one in Bluetooth Settings.")
-        });
         let new_group_button = gtk::Button::builder()
             .child(
                 &adw::ButtonContent::builder()
@@ -143,9 +170,28 @@ impl Window {
             .action_name("win.new-group")
             .css_classes(["flat"])
             .build();
-        let speakers_group = adw::PreferencesGroup::builder()
-            .title(gettext("Speakers"))
+        let groups_header = adw::PreferencesGroup::builder()
+            .title(gettext("Groups"))
             .header_suffix(&new_group_button)
+            .build();
+
+        // Where each application plays.
+        let apps_list = device_list(&gettext("Apps that play sound appear here"));
+        let apps_group = adw::PreferencesGroup::builder()
+            .title(gettext("Applications"))
+            .description(gettext("Choose where each app plays its sound"))
+            .visible(Audio::CAN_ROUTE_APPS)
+            .build();
+        apps_group.add(&apps_list);
+
+        // Paired speakers.
+        let speakers_list = device_list(&if Bluetooth::CAN_DISCOVER {
+            gettext("No speakers yet. Search for devices to add one.")
+        } else {
+            gettext("No speakers yet. Pair one in Bluetooth Settings.")
+        });
+        let speakers_group = adw::PreferencesGroup::builder()
+            .title(gettext("Bluetooth Devices"))
             .build();
         speakers_group.add(&speakers_list);
 
@@ -169,7 +215,9 @@ impl Window {
             .margin_end(12)
             .build();
         content.append(&empty_groups);
+        content.append(&groups_header);
         content.append(&groups_box);
+        content.append(&apps_group);
         content.append(&speakers_group);
         content.append(&nearby_group);
 
@@ -203,12 +251,14 @@ impl Window {
 
         let scan_action = gio::SimpleAction::new("scan", None);
         let new_group_action = gio::SimpleAction::new("new-group", None);
+        let preferences_action = gio::SimpleAction::new("preferences", None);
         let forget_action = gio::SimpleAction::new("forget-device", Some(glib::VariantTy::STRING));
         scan_action.set_enabled(false);
         new_group_action.set_enabled(false);
         win.add_action(&scan_action);
         win.add_action(&new_group_action);
         win.add_action(&forget_action);
+        win.add_action(&preferences_action);
 
         let this = Rc::new(Self {
             win,
@@ -218,8 +268,9 @@ impl Window {
             scan_button,
             scan_stack,
             groups_box,
+            groups_header,
             empty_groups,
-            new_group_button,
+            apps_list,
             speakers_list,
             nearby_group,
             nearby_spinner,
@@ -243,9 +294,14 @@ impl Window {
             cards_signature: RefCell::default(),
             loading: RefCell::default(),
             unloading: RefCell::default(),
+            loaded_members: RefCell::default(),
+            held_streams: RefCell::default(),
+            app_rows: RefCell::default(),
+            apps_signature: RefCell::default(),
+            app_targets: RefCell::default(),
         });
 
-        this.connect_signals(&forget_action);
+        this.connect_signals(&forget_action, &preferences_action);
         this.start_audio();
         this.start_bluetooth();
         this.refresh_groups_ui();
@@ -256,7 +312,18 @@ impl Window {
         self.win.present();
     }
 
-    fn connect_signals(self: &Rc<Self>, forget_action: &gio::SimpleAction) {
+    fn connect_signals(
+        self: &Rc<Self>,
+        forget_action: &gio::SimpleAction,
+        preferences_action: &gio::SimpleAction,
+    ) {
+        let weak = Rc::downgrade(self);
+        preferences_action.connect_activate(move |_, _| {
+            if let Some(this) = weak.upgrade() {
+                this.show_preferences();
+            }
+        });
+
         let weak = Rc::downgrade(self);
         self.scan_action.connect_activate(move |_, _| {
             if let Some(this) = weak.upgrade() {
@@ -428,6 +495,7 @@ impl Window {
                 self.audio_state.set(Some(false));
                 self.loading.borrow_mut().clear();
                 self.unloading.borrow_mut().clear();
+                self.held_streams.borrow_mut().clear();
                 self.update_banner();
             }
             AudioEvent::Updated(snapshot) => {
@@ -436,7 +504,9 @@ impl Window {
                     self.restore_on_launch();
                 }
                 self.reconcile();
+                self.release_held_streams(false);
                 self.refresh_groups_ui();
+                self.refresh_apps_ui();
             }
         }
     }
@@ -447,9 +517,13 @@ impl Window {
         let snapshot = self.snapshot.borrow();
         {
             let mut store = self.store.borrow_mut();
+            let mut loaded = self.loaded_members.borrow_mut();
             for group in &mut store.groups {
                 let running = snapshot.sink_by_name(&group_sink_name(&group.id)).is_some();
                 group.enabled = running || group.auto_activate;
+                if running {
+                    loaded.insert(group.id.clone(), member_sink_names(group, &snapshot));
+                }
             }
         }
         // Remove leftovers of groups that no longer exist.
@@ -495,23 +569,99 @@ impl Window {
                         self.unloading.borrow_mut().insert(group.id.clone());
                     }
                 }
+                Some(sink)
+                    if group.enabled
+                        && !self.loading.borrow().contains(&group.id)
+                        && !self.unloading.borrow().contains(&group.id)
+                        && self
+                            .loaded_members
+                            .borrow()
+                            .get(&group.id)
+                            .is_some_and(|loaded| {
+                                *loaded != member_sink_names(group, &snapshot)
+                            }) =>
+                {
+                    // Outputs were added or removed, or one was renamed.
+                    tracing::info!("restarting group {} with its new outputs", group.name);
+                    self.restart_group(&group.id, sink);
+                }
                 _ => {}
             }
         }
         self.audio().apply_delays(&snapshot, &groups);
     }
 
+    /// Stops a running group so that `reconcile` starts it again with its
+    /// current settings. Its streams are muted meanwhile, so they do not
+    /// play on another output for a moment.
+    fn restart_group(self: &Rc<Self>, id: &str, sink: &Sink) {
+        let held: Vec<HeldStream> = {
+            let snapshot = self.snapshot.borrow();
+            let is_default = snapshot.default_sink.as_deref() == Some(sink.name.as_str());
+            snapshot
+                .streams_on(&sink.name)
+                .filter(|s| !s.muted)
+                .map(|s| HeldStream {
+                    id: s.id,
+                    follows_default: is_default,
+                })
+                .collect()
+        };
+        for stream in &held {
+            self.audio().set_stream_muted(stream.id, true);
+        }
+        if !held.is_empty() {
+            self.held_streams
+                .borrow_mut()
+                .insert(id.to_owned(), (held, Instant::now()));
+            let weak = Rc::downgrade(self);
+            glib::timeout_add_local_once(HOLD_LIMIT, move || {
+                if let Some(this) = weak.upgrade() {
+                    this.release_held_streams(true);
+                }
+            });
+        }
+        if self.audio().unload_group(sink) {
+            self.unloading.borrow_mut().insert(id.to_owned());
+        }
+    }
+
+    /// Unmutes the streams of restarted groups once they play on the group
+    /// again, moving back the ones that were sent to it by name. With
+    /// `expired`, also gives up on groups that took too long.
+    fn release_held_streams(&self, expired: bool) {
+        let snapshot = self.snapshot.borrow();
+        let store = self.store.borrow();
+        self.held_streams
+            .borrow_mut()
+            .retain(|id, (streams, since)| {
+                let sink_name = group_sink_name(id);
+                let back = snapshot.sink_by_name(&sink_name).is_some()
+                    && !self.unloading.borrow().contains(id);
+                let give_up = store.group(id).is_none_or(|g| !g.enabled)
+                    || (expired && since.elapsed() >= HOLD_LIMIT);
+                streams.retain(|held| {
+                    let Some(stream) = snapshot.streams.iter().find(|s| s.id == held.id) else {
+                        return false; // The application stopped playing.
+                    };
+                    let on_group = stream.sink.as_deref() == Some(sink_name.as_str());
+                    if back && !on_group && !held.follows_default {
+                        self.audio().move_stream(stream.id, &sink_name);
+                    } else if !(on_group || give_up) {
+                        return true;
+                    }
+                    self.audio().set_stream_muted(stream.id, false);
+                    false
+                });
+                !streams.is_empty()
+            });
+    }
+
     fn start_group(self: &Rc<Self>, group: &Group, snapshot: &Snapshot) {
-        let sinks: Vec<String> = group
-            .members
-            .iter()
-            .map(|m| {
-                snapshot
-                    .member_sink(m)
-                    .map(|s| s.name.clone())
-                    .unwrap_or_else(|| m.sink_name.clone())
-            })
-            .collect();
+        let sinks = member_sink_names(group, snapshot);
+        self.loaded_members
+            .borrow_mut()
+            .insert(group.id.clone(), sinks.clone());
 
         // Remember renamed sinks (for example after a profile change).
         if let Some(stored) = self.store.borrow_mut().group_mut(&group.id) {
@@ -556,15 +706,28 @@ impl Window {
         let store = self.store.borrow();
         let snapshot = self.snapshot.borrow();
 
+        let outputs: Vec<Vec<GroupOutput<'_>>> = store
+            .groups
+            .iter()
+            .map(|g| group_outputs(g, &snapshot))
+            .collect();
         let signature: Vec<String> = store
             .groups
             .iter()
-            .map(|g| {
-                let members: Vec<&str> = g.members.iter().map(|m| m.label.as_str()).collect();
-                format!("{}\u{1f}{}", g.id, members.join("\u{1f}"))
+            .zip(&outputs)
+            .map(|(g, outputs)| {
+                let outputs: Vec<String> = outputs.iter().map(GroupOutput::signature).collect();
+                format!("{}\u{1e}{}", g.id, outputs.join("\u{1e}"))
             })
             .collect();
         if *self.cards_signature.borrow() != signature {
+            // Keep the advanced options of each group open or closed.
+            let expanded: HashMap<String, bool> = self
+                .cards
+                .borrow()
+                .iter()
+                .map(|card| (card.id.clone(), card.is_expanded()))
+                .collect();
             while let Some(child) = self.groups_box.first_child() {
                 self.groups_box.remove(&child);
             }
@@ -573,7 +736,12 @@ impl Window {
             let cards: Vec<Rc<GroupCard>> = store
                 .groups
                 .iter()
-                .map(|g| GroupCard::new(g, actions.clone()))
+                .zip(&outputs)
+                .map(|(g, outputs)| {
+                    let card = GroupCard::new(g, outputs, actions.clone());
+                    card.set_expanded(expanded.get(&g.id).copied().unwrap_or(false));
+                    card
+                })
                 .collect();
             for card in &cards {
                 self.groups_box.append(&card.root);
@@ -582,7 +750,12 @@ impl Window {
             self.cards_signature.replace(signature);
         }
 
-        for (group, card) in store.groups.iter().zip(self.cards.borrow().iter()) {
+        for ((group, card), outputs) in store
+            .groups
+            .iter()
+            .zip(self.cards.borrow().iter())
+            .zip(outputs)
+        {
             let sink_name = group_sink_name(&group.id);
             let group_sink = snapshot.sink_by_name(&sink_name);
             card.update(
@@ -593,11 +766,7 @@ impl Window {
                         || self.unloading.borrow().contains(&group.id),
                     is_default: snapshot.default_sink.as_deref() == Some(sink_name.as_str()),
                     group_sink,
-                    member_sinks: group
-                        .members
-                        .iter()
-                        .map(|m| snapshot.member_sink(m))
-                        .collect(),
+                    outputs,
                 },
             );
         }
@@ -605,7 +774,7 @@ impl Window {
         self.empty_groups.set_visible(store.groups.is_empty());
         self.groups_box.set_visible(!store.groups.is_empty());
         // The empty state has its own button.
-        self.new_group_button.set_visible(!store.groups.is_empty());
+        self.groups_header.set_visible(!store.groups.is_empty());
         let can_group = snapshot.groupable_sinks().count() >= 2;
         self.new_group_action.set_enabled(can_group);
     }
@@ -622,6 +791,163 @@ impl Window {
             this.reconcile();
             this.refresh_groups_ui();
         });
+    }
+
+    // ----- Applications -----
+
+    /// Lists the applications playing sound, each with a menu to choose the
+    /// output it plays on.
+    fn refresh_apps_ui(self: &Rc<Self>) {
+        if !Audio::CAN_ROUTE_APPS {
+            return;
+        }
+        let snapshot = self.snapshot.borrow();
+        let store = self.store.borrow();
+
+        // One entry per application, even when it plays several streams.
+        let mut apps: Vec<(&str, &str, Option<&str>)> = Vec::new();
+        for stream in &snapshot.streams {
+            if !apps.iter().any(|(key, ..)| *key == stream.app_key) {
+                apps.push((&stream.app_key, &stream.app, stream.icon.as_deref()));
+            }
+        }
+        apps.sort_by_key(|(_, name, _)| name.to_lowercase());
+
+        // Groups first, then the other outputs.
+        let mut targets: Vec<(Option<String>, String)> = vec![(None, gettext("Default Output"))];
+        let mut sinks: Vec<&Sink> = snapshot.sinks.iter().collect();
+        sinks.sort_by_key(|s| (s.group_id().is_none(), s.description.to_lowercase()));
+        for sink in sinks {
+            let label = sink
+                .group_id()
+                .and_then(|id| store.group(id))
+                .map_or_else(|| sink.description.clone(), |g| g.name.clone());
+            targets.push((Some(sink.name.clone()), label));
+        }
+
+        let signature: Vec<String> = apps
+            .iter()
+            .map(|(key, name, _)| format!("{key}\u{1f}{name}"))
+            .chain(targets.iter().map(|(_, label)| label.clone()))
+            .collect();
+        if *self.apps_signature.borrow() != signature {
+            let labels: Vec<&str> = targets.iter().map(|(_, label)| label.as_str()).collect();
+            let mut rows = self.app_rows.borrow_mut();
+            for old in rows.drain(..) {
+                self.apps_list.remove(&old.row);
+            }
+            for (key, name, icon) in &apps {
+                let row = adw::ComboRow::builder()
+                    .title(*name)
+                    .use_markup(false)
+                    .model(&gtk::StringList::new(&labels))
+                    .build();
+                row.add_prefix(&gtk::Image::from_icon_name(
+                    icon.unwrap_or("application-x-executable-symbolic"),
+                ));
+                let weak = Rc::downgrade(self);
+                let app_key = (*key).to_owned();
+                let handler = row.connect_selected_notify(move |row| {
+                    if let Some(this) = weak.upgrade() {
+                        this.route_app(&app_key, row.selected() as usize);
+                    }
+                });
+                self.apps_list.append(&row);
+                rows.push(AppRow {
+                    key: (*key).to_owned(),
+                    row,
+                    handler,
+                });
+            }
+            self.app_targets
+                .replace(targets.into_iter().map(|(name, _)| name).collect());
+            self.apps_signature.replace(signature);
+        }
+
+        let targets = self.app_targets.borrow();
+        for app in self.app_rows.borrow().iter() {
+            let current = snapshot
+                .streams
+                .iter()
+                .find(|s| s.app_key == app.key)
+                .and_then(|s| s.sink.clone());
+            let selected = if current.is_some() && current == snapshot.default_sink {
+                0
+            } else {
+                targets.iter().position(|t| *t == current).unwrap_or(0)
+            };
+            app.row.block_signal(&app.handler);
+            app.row.set_selected(selected as u32);
+            app.row.unblock_signal(&app.handler);
+        }
+    }
+
+    /// Sends every stream of an application to the output of menu entry
+    /// `index`. The sound server remembers the choice for that application.
+    fn route_app(&self, app_key: &str, index: usize) {
+        let snapshot = self.snapshot.borrow();
+        let target = match self.app_targets.borrow().get(index) {
+            Some(Some(name)) => name.clone(),
+            // Moving a stream to the default output makes it follow the
+            // default again.
+            Some(None) => match &snapshot.default_sink {
+                Some(name) => name.clone(),
+                None => return,
+            },
+            None => return,
+        };
+        for stream in snapshot.streams.iter().filter(|s| s.app_key == app_key) {
+            if stream.sink.as_deref() != Some(target.as_str()) || index == 0 {
+                self.audio().move_stream(stream.id, &target);
+            }
+        }
+    }
+
+    // ----- Preferences -----
+
+    fn show_preferences(self: &Rc<Self>) {
+        let mut names = vec![gettext("Follow System")];
+        names.extend(LANGUAGES.iter().map(|(_, name)| (*name).to_owned()));
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let current = self.store.borrow().language.clone();
+        let selected = LANGUAGES
+            .iter()
+            .position(|(code, _)| current.as_deref() == Some(*code))
+            .map_or(0, |i| i + 1);
+
+        let language = adw::ComboRow::builder()
+            .title(gettext("Language"))
+            .subtitle(gettext("Takes effect when Bluesync restarts"))
+            .model(&gtk::StringList::new(&names))
+            .selected(selected as u32)
+            .build();
+        let weak = Rc::downgrade(self);
+        language.connect_selected_notify(move |row| {
+            let Some(this) = weak.upgrade() else { return };
+            let code = (row.selected() as usize)
+                .checked_sub(1)
+                .and_then(|i| LANGUAGES.get(i))
+                .map(|(code, _)| (*code).to_owned());
+            this.store.borrow_mut().language = code;
+            if let Some(id) = this.save_source.take() {
+                id.remove();
+            }
+            this.store.borrow().save();
+            let toast = adw::Toast::builder()
+                .title(gettext("Restart Bluesync to change the language"))
+                .button_label(gettext("_Restart"))
+                .action_name("app.restart")
+                .build();
+            this.toasts.add_toast(toast);
+        });
+
+        let group = adw::PreferencesGroup::new();
+        group.add(&language);
+        let page = adw::PreferencesPage::new();
+        page.add(&group);
+        let dialog = adw::PreferencesDialog::new();
+        dialog.add(&page);
+        dialog.present(Some(&self.win));
     }
 
     // ----- Bluetooth -----
@@ -868,14 +1194,34 @@ impl GroupActions for Window {
         }
     }
 
-    fn set_member_volume(self: Rc<Self>, id: &str, member: usize, value: f64) {
-        let store = self.store.borrow();
-        let snapshot = self.snapshot.borrow();
-        let sink = store
-            .group(id)
-            .and_then(|g| g.members.get(member))
-            .and_then(|m| snapshot.member_sink(m));
-        if let Some(sink) = sink {
+    fn set_output_selected(self: Rc<Self>, id: &str, member: Member, selected: bool) {
+        let this = self;
+        {
+            let snapshot = this.snapshot.borrow();
+            let mut store = this.store.borrow_mut();
+            let Some(group) = store.group_mut(id) else {
+                return;
+            };
+            let same = |m: &Member| {
+                m.sink_name == member.sink_name
+                    || matches!((&m.address, &member.address), (Some(a), Some(b)) if a.eq_ignore_ascii_case(b))
+                    || snapshot.member_sink(m).is_some_and(|sink| sink.is(&member))
+            };
+            if selected {
+                if !group.members.iter().any(same) {
+                    group.members.push(member);
+                }
+            } else if group.members.len() > 1 {
+                group.members.retain(|m| !same(m));
+            }
+        }
+        this.schedule_save();
+        this.reconcile();
+        this.refresh_groups_ui();
+    }
+
+    fn set_output_volume(self: Rc<Self>, sink_name: &str, value: f64) {
+        if let Some(sink) = self.snapshot.borrow().sink_by_name(sink_name) {
             self.audio().set_sink_volume(sink, value);
         }
     }
@@ -930,9 +1276,7 @@ impl GroupActions for Window {
             .sink_by_name(&group_sink_name(id))
             .cloned();
         if let Some(sink) = sink {
-            if this.audio().unload_group(&sink) {
-                this.unloading.borrow_mut().insert(id.to_owned());
-            }
+            this.restart_group(id, &sink);
         }
         this.refresh_groups_ui();
     }
@@ -945,7 +1289,7 @@ impl GroupActions for Window {
         let dialog = adw::AlertDialog::builder()
             .heading(gettext_f("Delete “{}”?", &[&name]))
             .body(gettext(
-                "The speakers stay paired and can be used in other groups.",
+                "Its outputs stay available and can be used in other groups.",
             ))
             .close_response("cancel")
             .default_response("cancel")
@@ -973,6 +1317,49 @@ impl GroupActions for Window {
         });
         dialog.present(Some(&this.win));
     }
+}
+
+/// Names of the outputs a group plays on, as passed to the sound server.
+/// Members that are not connected keep their last known name.
+fn member_sink_names(group: &Group, snapshot: &Snapshot) -> Vec<String> {
+    group
+        .members
+        .iter()
+        .map(|m| {
+            snapshot
+                .member_sink(m)
+                .map(|s| s.name.clone())
+                .unwrap_or_else(|| m.sink_name.clone())
+        })
+        .collect()
+}
+
+/// The members of a group, then the other outputs that could join it.
+fn group_outputs<'a>(group: &Group, snapshot: &'a Snapshot) -> Vec<GroupOutput<'a>> {
+    let mut outputs: Vec<GroupOutput<'a>> = group
+        .members
+        .iter()
+        .map(|m| GroupOutput {
+            member: m.clone(),
+            selected: true,
+            sink: snapshot.member_sink(m),
+        })
+        .collect();
+    let mut others: Vec<&Sink> = snapshot
+        .groupable_sinks()
+        .filter(|sink| {
+            !outputs
+                .iter()
+                .any(|o| o.sink.is_some_and(|s| s.name == sink.name) || sink.is(&o.member))
+        })
+        .collect();
+    others.sort_by_key(|s| (!s.is_bluetooth(), s.description.to_lowercase()));
+    outputs.extend(others.into_iter().map(|sink| GroupOutput {
+        member: sink.to_member(),
+        selected: false,
+        sink: Some(sink),
+    }));
+    outputs
 }
 
 /// Opens the system's Bluetooth settings, where new devices are paired on
