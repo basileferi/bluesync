@@ -38,7 +38,8 @@ it again after every reboot. Bluesync turns that into a switch.
 - **Change a group on the fly**: tick or untick its outputs while it plays
 - **Per-app output**: send one app to your headphones and everything else to
   the speakers, for example a voice chat in the headset and music on the
-  speaker
+  speaker. Bluesync remembers the choice and applies it every time the app
+  plays
 - **Volume control** for the whole group and for each output
 - **Sync fix**: delay any speaker by a few milliseconds to remove echo between
   speakers of different brands (in *Advanced Options*)
@@ -184,8 +185,18 @@ slightly behind the other, open **Advanced Options** and raise the delay of the
 speaker that plays **too early** until the echo disappears.
 
 To send an app somewhere else than the rest, pick its output under
-**Applications** (the app must be playing sound to appear there). The sound
-server remembers the choice the next time the app plays.
+**Applications** while it plays sound. Bluesync remembers it: the app stays in
+the list, and goes back to that output every time it plays or when the output
+comes back. Pick **Default Output**, or click the clear button, to forget it.
+
+If another output becomes the default, for example after picking one in the
+system's sound settings, the group shows a **Use as Output** button to take
+the sound back. The trash button next to the switch deletes a group.
+
+**Preferences** (<kbd>Ctrl</kbd>+<kbd>,</kbd>) has the language, **Erase All
+Data** to start again from scratch, and **Uninstall Bluesync**, which stops
+and deletes your groups and settings before removing the app (for the
+Flatpak, it opens your software center to finish).
 
 Built-in speakers and the headphone jack of a laptop are usually the same
 output: only one of them plays at a time, so they cannot be grouped together.
@@ -225,6 +236,17 @@ Bluesync shows an info button on such outputs.
   `~/.var/app/io.github.basileferi.Bluesync/config/bluesync/` for Flatpak).
 
 ## Troubleshooting
+
+<details>
+<summary><b>The group does not appear in the system's sound settings (KDE Plasma)</b></summary>
+
+Bluesync 1.2.0 and later show groups as regular outputs. With older versions,
+KDE Plasma hides them unless **Show virtual devices** is checked in the audio
+volume applet's settings. If sound plays only on one speaker, check that the
+group is the output in use: Bluesync shows **Use as Output** on the group
+otherwise.
+
+</details>
 
 <details>
 <summary><b>The sound stutters when two Bluetooth speakers play</b></summary>

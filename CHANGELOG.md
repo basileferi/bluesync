@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Bluesync remembers the output chosen for each application: the app stays
+  listed when silent and goes back to that output every time it plays
+- Preferences: Erase All Data, and Uninstall Bluesync, which also removes the
+  AppImage or the macOS app, or opens the software center for the Flatpak
+- A Use as Output button on a running group when another output became the
+  default
+
+### Changed
+
+- The button to delete a group is now a trash icon next to its switch
+
+### Fixed
+
+- Groups were missing from KDE Plasma's sound settings, which hides virtual
+  outputs by default; they now show up like any other output
+
 ## [1.1.0] - 2026-12-09
 
 ### Added
