@@ -2,12 +2,16 @@
 //! Bluetooth client.
 //!
 //! The types here are shared by every platform. The backend is chosen at
-//! compile time: BlueZ on Linux.
+//! compile time: BlueZ on Linux, IOBluetooth on macOS.
 
 #[cfg(not(target_os = "macos"))]
 mod bluez;
 #[cfg(not(target_os = "macos"))]
 pub use bluez::Bluetooth;
+#[cfg(target_os = "macos")]
+mod iobluetooth;
+#[cfg(target_os = "macos")]
+pub use iobluetooth::Bluetooth;
 
 /// Service UUIDs of profiles that can play audio.
 const AUDIO_UUIDS: &[&str] = &[

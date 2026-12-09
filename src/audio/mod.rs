@@ -3,8 +3,12 @@
 //!
 //! The types here are shared by every platform. The backend that talks to the
 //! sound server is chosen at compile time: PipeWire (through its PulseAudio
-//! protocol) on Linux.
+//! protocol) on Linux, Core Audio on macOS.
 
+#[cfg(target_os = "macos")]
+mod coreaudio;
+#[cfg(target_os = "macos")]
+use coreaudio as backend;
 #[cfg(not(target_os = "macos"))]
 mod pulse;
 #[cfg(not(target_os = "macos"))]

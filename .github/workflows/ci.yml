@@ -47,6 +47,23 @@ jobs:
           meson test -C _build --print-errorlogs validate-desktop validate-metainfo
           for po in po/*.po; do msgfmt --check --output-file=/dev/null "$po"; done
 
+  macos:
+    name: macOS
+    runs-on: macos-15
+    env:
+      GETTEXT_DIR: /opt/homebrew/opt/gettext
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: brew install gtk4 libadwaita gettext pkgconf
+
+      - name: Build
+        run: cargo build --locked
+
+      - name: Unit tests
+        run: cargo test --locked
+
   flatpak:
     name: Flatpak
     runs-on: ubuntu-latest
