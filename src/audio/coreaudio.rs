@@ -30,6 +30,8 @@ use objc2_core_audio::{
     kAudioDevicePropertyStreams, kAudioDevicePropertyTransportType,
     kAudioDevicePropertyVolumeScalar, kAudioDeviceTransportTypeAggregate,
     kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE,
+    kAudioDeviceTransportTypeBuiltIn, kAudioDeviceTransportTypeDisplayPort,
+    kAudioDeviceTransportTypeHDMI, kAudioDeviceTransportTypeUSB,
     kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices,
     kAudioHardwarePropertyTranslateUIDToDevice, kAudioObjectPropertyElementMain,
     kAudioObjectPropertyName, kAudioObjectPropertyOwnedObjects, kAudioObjectPropertyScopeGlobal,
@@ -39,7 +41,10 @@ use objc2_core_audio::{
 };
 use objc2_core_foundation::{CFArray, CFDictionary, CFNumber, CFRetained, CFString, CFType};
 
-use super::{AudioEvent, GROUP_SINK_PREFIX, Sink, Snapshot, group_sink_name};
+use super::{
+    AudioEvent, GROUP_SINK_PREFIX, OutputHints, OutputKind, Sink, Snapshot, classify,
+    group_sink_name,
+};
 use crate::store::Group;
 
 const SYSTEM: AudioObjectID = kAudioObjectSystemObject as AudioObjectID;
@@ -107,6 +112,10 @@ impl Drop for Inner {
 }
 
 impl Audio {
+    /// macOS sends every application to the default output; choosing one per
+    /// application would need a virtual audio driver.
+    pub const CAN_ROUTE_APPS: bool = false;
+
     pub fn new(on_event: impl Fn(AudioEvent) + 'static) -> Self {
         let (sender, receiver) = async_channel::unbounded();
         let audio = Self(Rc::new(Inner {
@@ -273,6 +282,12 @@ impl Audio {
 
     /// Sets the volume of an output. Multi-output devices have no volume of
     /// their own, so a group's volume is applied to each of its members.
+    /// Not supported, see [`Self::CAN_ROUTE_APPS`].
+    pub fn move_stream(&self, _id: u32, _sink: &str) {}
+
+    /// Not supported, see [`Self::CAN_ROUTE_APPS`].
+    pub fn set_stream_muted(&self, _id: u32, _muted: bool) {}
+
     pub fn set_sink_volume(&self, sink: &Sink, fraction: f64) {
         let fraction = fraction.clamp(0.0, 1.0) as f32;
         if sink.group_id().is_some() {
@@ -387,6 +402,7 @@ fn read_sink(id: AudioObjectID) -> Option<Sink> {
     ]
     .contains(&transport);
     let bluetooth_address = is_bluetooth.then(|| address_from_uid(&uid)).flatten();
+    let (kind, icon) = output_kind(transport, is_bluetooth);
     let sub_devices = if is_group {
         read_sub_devices(id)
     } else {
@@ -407,6 +423,9 @@ fn read_sink(id: AudioObjectID) -> Option<Sink> {
         name: uid,
         description,
         bluetooth_address,
+        kind,
+        icon,
+        other_ports: Vec::new(),
         volume: f64::from(volume.unwrap_or(1.0)),
         codec: None,
         native: SinkInfo {
@@ -414,6 +433,23 @@ fn read_sink(id: AudioObjectID) -> Option<Sink> {
             sample_rate: get(id, global(kAudioDevicePropertyNominalSampleRate)).unwrap_or(0.0),
             sub_devices,
         },
+    })
+}
+
+fn output_kind(transport: u32, is_bluetooth: bool) -> (OutputKind, &'static str) {
+    if transport == kAudioDeviceTransportTypeHDMI
+        || transport == kAudioDeviceTransportTypeDisplayPort
+    {
+        return (OutputKind::Hdmi, "video-display-symbolic");
+    }
+    if transport == kAudioDeviceTransportTypeBuiltIn {
+        return (OutputKind::Speakers, "audio-speakers-symbolic");
+    }
+    let usb = transport == kAudioDeviceTransportTypeUSB;
+    classify(&OutputHints {
+        bluetooth: is_bluetooth,
+        bus: usb.then_some("usb"),
+        ..Default::default()
     })
 }
 
