@@ -47,10 +47,10 @@ fn setup_actions(app: &adw::Application) {
         .build();
     app.add_action_entries([quit, about]);
 
-    app.set_accels_for_action("app.quit", &["<Control>q"]);
-    app.set_accels_for_action("window.close", &["<Control>w"]);
-    app.set_accels_for_action("win.new-group", &["<Control>n"]);
-    app.set_accels_for_action("win.scan", &["<Control>r", "F5"]);
+    app.set_accels_for_action("app.quit", &["<Primary>q"]);
+    app.set_accels_for_action("window.close", &["<Primary>w"]);
+    app.set_accels_for_action("win.new-group", &["<Primary>n"]);
+    app.set_accels_for_action("win.scan", &["<Primary>r", "F5"]);
 }
 
 fn show_about(app: &adw::Application) {
