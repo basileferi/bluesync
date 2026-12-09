@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add or remove outputs of a group while it plays
+- Choose the output of each application, for example a voice chat in the
+  headset and everything else on a speaker
+- Icons and labels for each kind of output: Bluetooth, USB, HDMI, headphones,
+  speakers
+- An explanation on outputs that share a sound card with another one, such as
+  built-in speakers and the headphone jack
+- Preferences dialog with a choice of interface language
+
+### Changed
+
+- Groups can hold any output, not only Bluetooth speakers, and the interface
+  says so
+- Restarting a group (after a rename or a change of outputs) mutes its sound
+  meanwhile instead of playing it on another output for a moment
+- A group restarts by itself when one of its outputs gets a new name, so it
+  keeps playing on it
+
 ## [1.0.0] - 2026-12-09
 
 ### Added
