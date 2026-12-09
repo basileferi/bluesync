@@ -39,6 +39,8 @@ echo "Bundling AppImage..."
 wget -q --retry-connrefused --tries=30 "$TOOLS/quick-sharun.sh" -O "$WORK/quick-sharun"
 chmod +x "$WORK/quick-sharun"
 
+VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+export VERSION
 export APPDIR="$WORK/AppDir"
 export OUTPATH="$SRC/dist"
 export OUTNAME="Bluesync-$ARCH.AppImage"
