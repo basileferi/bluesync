@@ -381,12 +381,12 @@ fn read_sink(id: AudioObjectID) -> Option<Sink> {
     }
     let description =
         get_string(id, global(kAudioObjectPropertyName)).unwrap_or_else(|| uid.clone());
-    let bluetooth_address = matches!(
-        transport,
-        kAudioDeviceTransportTypeBluetooth | kAudioDeviceTransportTypeBluetoothLE
-    )
-    .then(|| address_from_uid(&uid))
-    .flatten();
+    let is_bluetooth = [
+        kAudioDeviceTransportTypeBluetooth,
+        kAudioDeviceTransportTypeBluetoothLE,
+    ]
+    .contains(&transport);
+    let bluetooth_address = is_bluetooth.then(|| address_from_uid(&uid)).flatten();
     let sub_devices = if is_group {
         read_sub_devices(id)
     } else {
