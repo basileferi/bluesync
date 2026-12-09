@@ -11,10 +11,10 @@ use adw::prelude::*;
 use gettextrs::gettext;
 use gtk::{gio, glib};
 
-use crate::audio::{Audio, AudioEvent, GROUP_SINK_PREFIX, Sink, Snapshot};
+use crate::audio::{Audio, AudioEvent, Sink, Snapshot, group_sink_name};
 use crate::bluetooth::{Adapter, Bluetooth, BtEvent, Device};
 use crate::i18n::gettext_f;
-use crate::store::{Group, Member, Store};
+use crate::store::{Group, Store};
 use crate::widgets::group_card::{GroupActions, GroupStatus};
 use crate::widgets::{DeviceRow, GroupCard, NewGroupDialog, device_row};
 
@@ -24,8 +24,6 @@ const SCAN_DURATION: Duration = Duration::from_secs(30);
 /// Time allowed for a freshly loaded group to show up in the sink list.
 const LOAD_GRACE: Duration = Duration::from_secs(3);
 const SAVE_DELAY: Duration = Duration::from_millis(500);
-
-type PortKey = (String, String);
 
 #[derive(Clone, Copy, PartialEq)]
 enum BannerKind {
@@ -72,8 +70,6 @@ pub struct Window {
     cards_signature: RefCell<Vec<String>>,
     loading: RefCell<HashSet<String>>,
     unloading: RefCell<HashSet<String>>,
-    requested_offsets: RefCell<HashMap<PortKey, i64>>,
-    managed_ports: RefCell<HashSet<PortKey>>,
 }
 
 impl Window {
@@ -90,6 +86,7 @@ impl Window {
             .child(&scan_stack)
             .action_name("win.scan")
             .tooltip_text(gettext("Search for Devices"))
+            .visible(Bluetooth::CAN_DISCOVER)
             .build();
 
         let menu = gio::Menu::new();
@@ -240,8 +237,6 @@ impl Window {
             cards_signature: RefCell::default(),
             loading: RefCell::default(),
             unloading: RefCell::default(),
-            requested_offsets: RefCell::default(),
-            managed_ports: RefCell::default(),
         });
 
         this.connect_signals(&forget_action);
@@ -360,7 +355,7 @@ impl Window {
             BannerKind::NoAdapter => (gettext("No Bluetooth adapter found"), None),
             BannerKind::PoweredOff => (
                 gettext("Bluetooth is turned off"),
-                Some(gettext("_Turn On")),
+                Bluetooth::CAN_POWER_ON.then(|| gettext("_Turn On")),
             ),
         };
         self.banner.set_title(&title);
@@ -427,7 +422,6 @@ impl Window {
                 self.audio_state.set(Some(false));
                 self.loading.borrow_mut().clear();
                 self.unloading.borrow_mut().clear();
-                self.requested_offsets.borrow_mut().clear();
                 self.update_banner();
             }
             AudioEvent::Updated(snapshot) => {
@@ -457,22 +451,11 @@ impl Window {
         for sink in &snapshot.sinks {
             if let Some(id) = sink.group_id() {
                 if store.group(id).is_none() {
-                    if let Some(module) = sink.owner_module {
-                        tracing::info!("removing stale output {}", sink.name);
-                        self.audio().unload_module(module);
-                    }
+                    tracing::info!("removing stale output {}", sink.name);
+                    self.audio().unload_group(sink);
                 }
             }
         }
-    }
-
-    /// Finds the current sink of a group member.
-    fn member_sink<'a>(snapshot: &'a Snapshot, member: &Member) -> Option<&'a Sink> {
-        member
-            .address
-            .as_deref()
-            .and_then(|address| snapshot.sink_by_address(address))
-            .or_else(|| snapshot.sink_by_name(&member.sink_name))
     }
 
     /// Brings the sound server in line with what the user asked for.
@@ -492,7 +475,7 @@ impl Window {
             let any_member = group
                 .members
                 .iter()
-                .any(|m| Self::member_sink(&snapshot, m).is_some());
+                .any(|m| snapshot.member_sink(m).is_some());
             match sink {
                 None if group.enabled
                     && any_member
@@ -501,15 +484,14 @@ impl Window {
                     self.start_group(group, &snapshot);
                 }
                 Some(sink) if !group.enabled && !self.unloading.borrow().contains(&group.id) => {
-                    if let Some(module) = sink.owner_module {
+                    if self.audio().unload_group(sink) {
                         self.unloading.borrow_mut().insert(group.id.clone());
-                        self.audio().unload_module(module);
                     }
                 }
                 _ => {}
             }
         }
-        self.sync_latency_offsets(&snapshot, &groups);
+        self.audio().apply_delays(&snapshot, &groups);
     }
 
     fn start_group(self: &Rc<Self>, group: &Group, snapshot: &Snapshot) {
@@ -517,7 +499,8 @@ impl Window {
             .members
             .iter()
             .map(|m| {
-                Self::member_sink(snapshot, m)
+                snapshot
+                    .member_sink(m)
                     .map(|s| s.name.clone())
                     .unwrap_or_else(|| m.sink_name.clone())
             })
@@ -560,56 +543,6 @@ impl Window {
                     this.refresh_groups_ui();
                 }
             });
-    }
-
-    /// Applies the per-speaker delays of running groups and clears them on
-    /// speakers that no longer need one.
-    fn sync_latency_offsets(&self, snapshot: &Snapshot, groups: &[Group]) {
-        let mut desired: HashMap<PortKey, i64> = self
-            .managed_ports
-            .borrow()
-            .iter()
-            .map(|key| (key.clone(), 0))
-            .collect();
-        for group in groups {
-            let running = snapshot.sink_by_name(&group_sink_name(&group.id)).is_some();
-            for (member, offset) in group.members.iter().zip(group.latency_offsets_usec()) {
-                let Some(key) = Self::member_sink(snapshot, member)
-                    .and_then(|sink| snapshot.port_for_sink(sink))
-                else {
-                    continue;
-                };
-                let entry = desired.entry(key).or_insert(0);
-                if running {
-                    *entry = (*entry).max(offset);
-                }
-            }
-        }
-
-        let mut requested = self.requested_offsets.borrow_mut();
-        for (key, want) in desired {
-            let current = snapshot
-                .cards
-                .values()
-                .find(|c| c.name == key.0)
-                .and_then(|c| c.output_ports.iter().find(|p| p.name == key.1))
-                .map(|p| p.latency_offset_usec);
-            let Some(current) = current else { continue };
-            if current == want {
-                requested.remove(&key);
-                continue;
-            }
-            // Do not insist if the server keeps refusing a value.
-            if requested.get(&key) == Some(&want) {
-                continue;
-            }
-            tracing::debug!("latency offset {}:{} {current} -> {want} µs", key.0, key.1);
-            self.audio().set_port_latency_offset(&key.0, &key.1, want);
-            if want != 0 {
-                self.managed_ports.borrow_mut().insert(key.clone());
-            }
-            requested.insert(key, want);
-        }
     }
 
     fn refresh_groups_ui(self: &Rc<Self>) {
@@ -656,7 +589,7 @@ impl Window {
                     member_sinks: group
                         .members
                         .iter()
-                        .map(|m| Self::member_sink(&snapshot, m))
+                        .map(|m| snapshot.member_sink(m))
                         .collect(),
                 },
             );
@@ -836,7 +769,8 @@ impl Window {
         let adapter = self.adapter.borrow();
         let powered = adapter.as_ref().is_some_and(|a| a.powered);
         let discovering = adapter.as_ref().is_some_and(|a| a.discovering);
-        self.scan_action.set_enabled(powered);
+        self.scan_action
+            .set_enabled(powered && Bluetooth::CAN_DISCOVER);
         self.scan_stack
             .set_visible_child_name(if discovering { "scanning" } else { "idle" });
         self.scan_button.set_tooltip_text(Some(&if discovering {
@@ -933,7 +867,7 @@ impl GroupActions for Window {
         let sink = store
             .group(id)
             .and_then(|g| g.members.get(member))
-            .and_then(|m| Self::member_sink(&snapshot, m));
+            .and_then(|m| snapshot.member_sink(m));
         if let Some(sink) = sink {
             self.audio().set_sink_volume(sink, value);
         }
@@ -983,14 +917,15 @@ impl GroupActions for Window {
         }
         this.schedule_save();
         // The name is part of the output; restart a running group to apply it.
-        let module = this
+        let sink = this
             .snapshot
             .borrow()
             .sink_by_name(&group_sink_name(id))
-            .and_then(|s| s.owner_module);
-        if let Some(module) = module {
-            this.unloading.borrow_mut().insert(id.to_owned());
-            this.audio().unload_module(module);
+            .cloned();
+        if let Some(sink) = sink {
+            if this.audio().unload_group(&sink) {
+                this.unloading.borrow_mut().insert(id.to_owned());
+            }
         }
         this.refresh_groups_ui();
     }
@@ -1019,22 +954,18 @@ impl GroupActions for Window {
             let Some(this) = weak.upgrade() else { return };
             this.store.borrow_mut().groups.retain(|g| g.id != id);
             this.schedule_save();
-            let module = this
+            let sink = this
                 .snapshot
                 .borrow()
                 .sink_by_name(&group_sink_name(&id))
-                .and_then(|s| s.owner_module);
-            if let Some(module) = module {
-                this.audio().unload_module(module);
+                .cloned();
+            if let Some(sink) = sink {
+                this.audio().unload_group(&sink);
             }
             this.refresh_groups_ui();
         });
         dialog.present(Some(&this.win));
     }
-}
-
-fn group_sink_name(id: &str) -> String {
-    format!("{GROUP_SINK_PREFIX}{id}")
 }
 
 fn device_list(placeholder: &str) -> gtk::ListBox {

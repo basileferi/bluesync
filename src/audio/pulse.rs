@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Audio server client.
+//! Linux sound server backend.
 //!
 //! Bluesync talks to PipeWire through its PulseAudio-compatible protocol
 //! (`pipewire-pulse`). Combined outputs are created with
@@ -8,7 +8,7 @@
 //! the sound server, so a group keeps playing after the window is closed.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
@@ -21,104 +21,57 @@ use pulse::context::{Context, FlagSet as ContextFlags, State};
 use pulse::proplist::{Proplist, properties};
 use pulse::volume::{ChannelVolumes, Volume};
 
+use super::{AudioEvent, GROUP_SINK_PREFIX, Sink, Snapshot, group_sink_name};
 use crate::config;
-
-/// Prefix of the sink names Bluesync creates, followed by the group id.
-pub const GROUP_SINK_PREFIX: &str = "bluesync_";
+use crate::store::Group;
 
 const INVALID_INDEX: u32 = u32::MAX;
 const RECONNECT_DELAY: Duration = Duration::from_secs(2);
 const REFRESH_DEBOUNCE: Duration = Duration::from_millis(40);
 
+/// PulseAudio details of an output.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Sink {
-    pub index: u32,
-    pub name: String,
-    pub description: String,
-    /// Bluetooth address (`AA:BB:CC:DD:EE:FF`) when the sink is a Bluetooth device.
-    pub bluetooth_address: Option<String>,
-    pub card: Option<u32>,
-    pub active_port: Option<String>,
-    pub volume: ChannelVolumes,
-    pub mute: bool,
-    pub owner_module: Option<u32>,
-    pub sample_spec: String,
-    pub codec: Option<String>,
-}
-
-impl Sink {
-    /// Average volume, where `1.0` is 100 %.
-    pub fn volume_fraction(&self) -> f64 {
-        f64::from(self.volume.avg().0) / f64::from(Volume::NORMAL.0)
-    }
-
-    pub fn is_bluetooth(&self) -> bool {
-        self.bluetooth_address.is_some()
-    }
-
-    /// Id of the Bluesync group this sink implements, if any.
-    pub fn group_id(&self) -> Option<&str> {
-        self.name.strip_prefix(GROUP_SINK_PREFIX)
-    }
+pub struct SinkInfo {
+    index: u32,
+    card: Option<u32>,
+    active_port: Option<String>,
+    volume: ChannelVolumes,
+    owner_module: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct CardPort {
-    pub name: String,
-    pub priority: u32,
-    pub latency_offset_usec: i64,
+struct CardPort {
+    name: String,
+    priority: u32,
+    latency_offset_usec: i64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Card {
-    pub index: u32,
-    pub name: String,
-    pub output_ports: Vec<CardPort>,
+struct Card {
+    index: u32,
+    name: String,
+    output_ports: Vec<CardPort>,
 }
 
+/// PulseAudio details of the whole server.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Snapshot {
-    pub sinks: Vec<Sink>,
-    pub cards: HashMap<u32, Card>,
-    pub default_sink: Option<String>,
+pub struct SnapshotInfo {
+    cards: HashMap<u32, Card>,
 }
 
-impl Snapshot {
-    pub fn sink_by_name(&self, name: &str) -> Option<&Sink> {
-        self.sinks.iter().find(|s| s.name == name)
-    }
+/// Card name and output port, the unit latency offsets apply to.
+type PortKey = (String, String);
 
-    pub fn sink_by_address(&self, address: &str) -> Option<&Sink> {
-        self.sinks.iter().find(|s| {
-            s.bluetooth_address
-                .as_deref()
-                .is_some_and(|a| a.eq_ignore_ascii_case(address))
-        })
-    }
-
-    /// Card name and output port used by `sink`, for latency offsets.
-    pub fn port_for_sink(&self, sink: &Sink) -> Option<(String, String)> {
-        let card = self.cards.get(&sink.card?)?;
-        let port = sink.active_port.clone().or_else(|| {
-            card.output_ports
-                .iter()
-                .max_by_key(|p| p.priority)
-                .map(|p| p.name.clone())
-        })?;
-        Some((card.name.clone(), port))
-    }
-
-    /// Physical outputs that can be added to a group.
-    pub fn groupable_sinks(&self) -> impl Iterator<Item = &Sink> {
-        self.sinks.iter().filter(|s| s.group_id().is_none())
-    }
-}
-
-#[derive(Debug)]
-pub enum AudioEvent {
-    Connected,
-    Disconnected,
-    Updated(Snapshot),
+/// Card name and output port used by `sink`, for latency offsets.
+fn port_for_sink(snapshot: &Snapshot, sink: &Sink) -> Option<PortKey> {
+    let card = snapshot.native.cards.get(&sink.native.card?)?;
+    let port = sink.native.active_port.clone().or_else(|| {
+        card.output_ports
+            .iter()
+            .max_by_key(|p| p.priority)
+            .map(|p| p.name.clone())
+    })?;
+    Some((card.name.clone(), port))
 }
 
 /// Handle to the sound server connection. Cheap to clone.
@@ -131,6 +84,10 @@ struct Inner {
     connected: Cell<bool>,
     last_state: Cell<Option<State>>,
     refresh_source: RefCell<Option<glib::SourceId>>,
+    /// Latency offsets sent to the server and not confirmed yet.
+    requested_offsets: RefCell<HashMap<PortKey, i64>>,
+    /// Ports whose latency offset Bluesync changed, to reset them later.
+    managed_ports: RefCell<HashSet<PortKey>>,
     on_event: Box<dyn Fn(AudioEvent)>,
 }
 
@@ -144,6 +101,8 @@ impl Audio {
             connected: Cell::new(false),
             last_state: Cell::new(None),
             refresh_source: RefCell::new(None),
+            requested_offsets: RefCell::default(),
+            managed_ports: RefCell::default(),
             on_event: Box::new(on_event),
         }));
         audio.connect();
@@ -214,6 +173,7 @@ impl Audio {
                 tracing::warn!("sound server connection lost, retrying");
                 let was_connected = self.0.connected.replace(false);
                 self.0.last_state.set(None);
+                self.0.requested_offsets.borrow_mut().clear();
                 if let Some(mut ctx) = self.0.context.take() {
                     ctx.set_state_callback(None);
                     ctx.set_subscribe_callback(None);
@@ -312,7 +272,11 @@ impl Audio {
                         })
                         .collect(),
                 };
-                p.snapshot.borrow_mut().cards.insert(card.index, card);
+                p.snapshot
+                    .borrow_mut()
+                    .native
+                    .cards
+                    .insert(card.index, card);
             }
             ListResult::End | ListResult::Error => p.done(),
         });
@@ -350,14 +314,23 @@ impl Audio {
             });
     }
 
-    pub fn unload_module(&self, index: u32) {
-        if let Some(ctx) = self.0.context.borrow_mut().as_mut() {
-            ctx.introspect().unload_module(index, move |ok| {
-                if !ok {
-                    tracing::warn!("failed to unload module {index}");
-                }
-            });
-        }
+    /// Removes the combined output of a group. Returns `false` when there
+    /// was nothing to remove.
+    pub fn unload_group(&self, sink: &Sink) -> bool {
+        let Some(index) = sink.native.owner_module else {
+            return false;
+        };
+        let mut guard = self.0.context.borrow_mut();
+        let Some(ctx) = guard.as_mut() else {
+            return false;
+        };
+        tracing::info!("unloading {} (module {index})", sink.name);
+        ctx.introspect().unload_module(index, move |ok| {
+            if !ok {
+                tracing::warn!("failed to unload module {index}");
+            }
+        });
+        true
     }
 
     pub fn set_default_sink(&self, name: &str) {
@@ -367,19 +340,71 @@ impl Audio {
     }
 
     pub fn set_sink_volume(&self, sink: &Sink, fraction: f64) {
-        let mut volumes = sink.volume;
+        let mut volumes = sink.native.volume;
         let target = (fraction.clamp(0.0, 1.0) * f64::from(Volume::NORMAL.0)).round() as u32;
         volumes.scale(Volume(target));
         if let Some(ctx) = self.0.context.borrow_mut().as_mut() {
             ctx.introspect()
-                .set_sink_volume_by_index(sink.index, &volumes, None);
+                .set_sink_volume_by_index(sink.native.index, &volumes, None);
         }
     }
 
-    pub fn set_port_latency_offset(&self, card: &str, port: &str, offset_usec: i64) {
-        if let Some(ctx) = self.0.context.borrow_mut().as_mut() {
-            ctx.introspect()
-                .set_port_latency_offset(card, port, offset_usec, None);
+    /// Applies the per-speaker delays of running groups and clears them on
+    /// speakers that no longer need one.
+    ///
+    /// Delays are set as the latency offset of each speaker's card port, see
+    /// [`Group::latency_offsets_usec`].
+    pub fn apply_delays(&self, snapshot: &Snapshot, groups: &[Group]) {
+        let mut desired: HashMap<PortKey, i64> = self
+            .0
+            .managed_ports
+            .borrow()
+            .iter()
+            .map(|key| (key.clone(), 0))
+            .collect();
+        for group in groups {
+            let running = snapshot.sink_by_name(&group_sink_name(&group.id)).is_some();
+            for (member, offset) in group.members.iter().zip(group.latency_offsets_usec()) {
+                let Some(key) = snapshot
+                    .member_sink(member)
+                    .and_then(|sink| port_for_sink(snapshot, sink))
+                else {
+                    continue;
+                };
+                let entry = desired.entry(key).or_insert(0);
+                if running {
+                    *entry = (*entry).max(offset);
+                }
+            }
+        }
+
+        let mut requested = self.0.requested_offsets.borrow_mut();
+        for (key, want) in desired {
+            let current = snapshot
+                .native
+                .cards
+                .values()
+                .find(|c| c.name == key.0)
+                .and_then(|c| c.output_ports.iter().find(|p| p.name == key.1))
+                .map(|p| p.latency_offset_usec);
+            let Some(current) = current else { continue };
+            if current == want {
+                requested.remove(&key);
+                continue;
+            }
+            // Do not insist if the server keeps refusing a value.
+            if requested.get(&key) == Some(&want) {
+                continue;
+            }
+            tracing::debug!("latency offset {}:{} {current} -> {want} µs", key.0, key.1);
+            if let Some(ctx) = self.0.context.borrow_mut().as_mut() {
+                ctx.introspect()
+                    .set_port_latency_offset(&key.0, &key.1, want, None);
+            }
+            if want != 0 {
+                self.0.managed_ports.borrow_mut().insert(key.clone());
+            }
+            requested.insert(key, want);
         }
     }
 }
@@ -391,7 +416,6 @@ fn sink_from_info(info: &pulse::context::introspect::SinkInfo<'_>) -> Sink {
         .get_str("api.bluez5.address")
         .or_else(|| address_from_sink_name(&name));
     Sink {
-        index: info.index,
         description: info
             .description
             .as_deref()
@@ -399,16 +423,18 @@ fn sink_from_info(info: &pulse::context::introspect::SinkInfo<'_>) -> Sink {
             .unwrap_or_else(|| name.clone()),
         name,
         bluetooth_address,
-        card: info.card,
-        active_port: info
-            .active_port
-            .as_ref()
-            .and_then(|p| p.name.as_deref().map(str::to_owned)),
-        volume: info.volume,
-        mute: info.mute,
-        owner_module: info.owner_module,
-        sample_spec: info.sample_spec.print(),
+        volume: f64::from(info.volume.avg().0) / f64::from(Volume::NORMAL.0),
         codec: info.proplist.get_str("api.bluez5.codec"),
+        native: SinkInfo {
+            index: info.index,
+            card: info.card,
+            active_port: info
+                .active_port
+                .as_ref()
+                .and_then(|p| p.name.as_deref().map(str::to_owned)),
+            volume: info.volume,
+            owner_module: info.owner_module,
+        },
     }
 }
 
