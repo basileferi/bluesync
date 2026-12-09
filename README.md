@@ -14,6 +14,18 @@
 
 </div>
 
+## Download
+
+| Platform | Download | Notes |
+| --- | --- | --- |
+| **Linux** | [![AppImage](https://img.shields.io/badge/Download-AppImage-1a5fb4?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/basileferi/bluesync/releases/latest/download/Bluesync-x86_64.AppImage) | Runs on any distribution, nothing to install |
+| **Linux** | [![Flatpak](https://img.shields.io/badge/Download-Flatpak-1a5fb4?style=for-the-badge&logo=flatpak&logoColor=white)](https://github.com/basileferi/bluesync/releases/latest/download/Bluesync-x86_64.flatpak) | Integrates with your software center |
+| **macOS** | ![Coming soon](https://img.shields.io/badge/Coming_soon-grey?style=for-the-badge&logo=apple&logoColor=white) | Apple Silicon |
+| **Windows** | ![Coming soon](https://img.shields.io/badge/Coming_soon-grey?style=for-the-badge&logo=windows&logoColor=white) | |
+
+All files are also on the [releases page](https://github.com/basileferi/bluesync/releases).
+See [Installation](#installation) for how to run them.
+
 Linux can already send sound to several outputs at once, but setting it up
 means typing `pactl load-module module-combine-sink …` in a terminal and doing
 it again after every reboot. Bluesync turns that into a switch.
@@ -34,14 +46,30 @@ it again after every reboot. Bluesync turns that into a switch.
 
 ## Installation
 
-### Flatpak (recommended)
+### AppImage
 
-Download `bluesync.flatpak` from the
-[latest release](https://github.com/basileferi/bluesync/releases/latest), then
-install it with your software center or from a terminal:
+Download
+[`Bluesync-x86_64.AppImage`](https://github.com/basileferi/bluesync/releases/latest/download/Bluesync-x86_64.AppImage),
+make it executable and run it:
 
 ```sh
-flatpak install --user bluesync.flatpak
+chmod +x Bluesync-x86_64.AppImage
+./Bluesync-x86_64.AppImage
+```
+
+Most file managers can also do this: open the file's properties and allow it
+to run as a program. The AppImage contains everything Bluesync needs, so it
+works on old and new distributions alike. To add it to your applications
+menu, use a tool such as [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever).
+
+### Flatpak
+
+Download
+[`Bluesync-x86_64.flatpak`](https://github.com/basileferi/bluesync/releases/latest/download/Bluesync-x86_64.flatpak),
+then install it with your software center or from a terminal:
+
+```sh
+flatpak install --user Bluesync-x86_64.flatpak
 ```
 
 Flatpak downloads the GNOME runtime from Flathub automatically if you do not
@@ -59,7 +87,7 @@ A Flathub release is planned.
 Requirements: Rust 1.85 or later, Meson 1.0 or later, GTK 4.16 or later,
 libadwaita 1.6 or later, and the PulseAudio client libraries (used to talk to
 PipeWire). These versions ship with Fedora 41, Debian 13, Ubuntu 25.04 and
-newer; on older systems, use the Flatpak.
+newer; on older systems, use the AppImage or the Flatpak.
 
 <details>
 <summary>Installing the build dependencies</summary>
@@ -104,6 +132,15 @@ To build the Flatpak yourself:
 flatpak run org.flatpak.Builder --user --install --force-clean \
     --install-deps-from=flathub _flatpak build-aux/io.github.basileferi.Bluesync.json
 ```
+
+To build the AppImage yourself (with [Podman](https://podman.io/) or Docker):
+
+```sh
+podman run --rm -v "$PWD":/src:Z -w /src docker.io/library/archlinux:latest \
+    sh build-aux/appimage.sh
+```
+
+The AppImage is written to `dist/`.
 
 ## Usage
 
@@ -199,6 +236,8 @@ it must be switched on by hand.
 
 ```sh
 BLUESYNC_LOG=bluesync=debug bluesync
+# or, for the AppImage:
+BLUESYNC_LOG=bluesync=debug ./Bluesync-x86_64.AppImage
 # or, for the Flatpak:
 flatpak run --env=BLUESYNC_LOG=bluesync=debug io.github.basileferi.Bluesync
 ```
@@ -211,6 +250,7 @@ creates (`bluesync_…`).
 ## Roadmap
 
 - Publish on Flathub
+- macOS support (in progress)
 - Automatic sync calibration with the microphone
 - Remember volumes per group
 - Windows support (needs a virtual audio driver; not started)

@@ -56,7 +56,7 @@ sudo ln -sf /run/host/run/dbus/system_bus_socket /run/dbus/system_bus_socket
 | `src/widgets/` | Device rows, group cards and the new group dialog |
 | `data/` | Desktop file, AppStream metainfo, icons, screenshots |
 | `po/` | Translations |
-| `build-aux/` | Flatpak manifest and build helpers |
+| `build-aux/` | Flatpak manifest, AppImage script and build helpers |
 
 ## Before opening a pull request
 
@@ -118,6 +118,7 @@ BLUESYNC_LOCALEDIR=_build/po LANGUAGE=de cargo run
 1. Update the version in `Cargo.toml` and `meson.build`, and add a `<release>`
    entry to `data/io.github.basileferi.Bluesync.metainfo.xml.in` and
    `CHANGELOG.md`.
-2. Commit, then tag: `git tag -a v0.2.0 -m "Bluesync 0.2.0"` and push the tag.
-3. The release workflow builds `bluesync.flatpak` and attaches it to a GitHub
-   release.
+2. Commit, then tag: `git tag -a v1.1.0 -m "Bluesync 1.1.0"` and push the tag.
+3. The release workflow builds `Bluesync-x86_64.AppImage` and
+   `Bluesync-x86_64.flatpak` and attaches them to a GitHub release. Tags must
+   start with `v`, or the workflow does not run.

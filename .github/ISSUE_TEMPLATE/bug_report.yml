@@ -14,7 +14,7 @@ body:
     attributes:
       label: Bluesync version
       description: Shown in Main Menu → About Bluesync.
-      placeholder: "0.1.0"
+      placeholder: "1.0.0"
     validations:
       required: true
   - type: input
@@ -29,6 +29,7 @@ body:
     attributes:
       label: Installed from
       options:
+        - AppImage (GitHub release)
         - Flatpak bundle (GitHub release)
         - Built from source
         - Other
