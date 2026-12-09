@@ -100,6 +100,9 @@ impl Window {
 
         let header = adw::HeaderBar::new();
         header.pack_start(&scan_button);
+        if let Some(uri) = Bluetooth::SETTINGS_URI {
+            header.pack_start(&bluetooth_settings_button(uri));
+        }
         header.pack_end(&menu_button);
 
         let banner = adw::Banner::new("");
@@ -125,8 +128,11 @@ impl Window {
             .build();
 
         // Paired speakers.
-        let speakers_list =
-            device_list(&gettext("No speakers yet. Search for devices to add one."));
+        let speakers_list = device_list(&if Bluetooth::CAN_DISCOVER {
+            gettext("No speakers yet. Search for devices to add one.")
+        } else {
+            gettext("No speakers yet. Pair one in Bluetooth Settings.")
+        });
         let new_group_button = gtk::Button::builder()
             .child(
                 &adw::ButtonContent::builder()
@@ -967,6 +973,24 @@ impl GroupActions for Window {
         });
         dialog.present(Some(&this.win));
     }
+}
+
+/// Opens the system's Bluetooth settings, where new devices are paired on
+/// platforms where Bluesync cannot pair them itself.
+fn bluetooth_settings_button(uri: &'static str) -> gtk::Button {
+    let button = gtk::Button::builder()
+        .icon_name("bluetooth-symbolic")
+        .tooltip_text(gettext("Bluetooth Settings"))
+        .build();
+    button.connect_clicked(move |button| {
+        let window = button.root().and_downcast::<gtk::Window>();
+        gtk::UriLauncher::new(uri).launch(window.as_ref(), gio::Cancellable::NONE, move |result| {
+            if let Err(err) = result {
+                tracing::warn!("could not open {uri}: {err}");
+            }
+        });
+    });
+    button
 }
 
 fn device_list(placeholder: &str) -> gtk::ListBox {
