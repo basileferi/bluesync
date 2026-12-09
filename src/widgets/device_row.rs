@@ -8,7 +8,7 @@ use adw::prelude::*;
 use gettextrs::gettext;
 use gtk::gio;
 
-use crate::bluetooth::Device;
+use crate::bluetooth::{Bluetooth, Device};
 use crate::i18n::gettext_f;
 
 /// Style class used to sort connected devices first.
@@ -101,6 +101,7 @@ impl DeviceRow {
         self.button.set_visible(!busy);
         self.spinner.set_visible(busy);
 
-        self.menu.set_visible(device.paired);
+        self.menu
+            .set_visible(device.paired && Bluetooth::CAN_FORGET);
     }
 }
