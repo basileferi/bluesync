@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bluesync\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 23:38+0100\n"
+"POT-Creation-Date: 2026-12-10 00:08+0100\n"
 "PO-Revision-Date: 2026-12-08 22:00+0100\n"
 "Last-Translator: basileferi\n"
 "Language-Team: French\n"
@@ -22,7 +22,7 @@ msgstr ""
 msgid "Bluesync"
 msgstr "Bluesync"
 
-#: data/io.github.basileferi.Bluesync.desktop.in:3 src/main.rs:108
+#: data/io.github.basileferi.Bluesync.desktop.in:3 src/main.rs:109
 msgid "Play audio on several Bluetooth speakers at the same time"
 msgstr "Diffuser le son sur plusieurs enceintes Bluetooth en même temps"
 
@@ -152,7 +152,7 @@ msgstr "Le Bluetooth n’est pas prêt"
 msgid "This device does not support this operation"
 msgstr "Cet appareil ne prend pas en charge cette opération"
 
-#: src/main.rs:110
+#: src/main.rs:111
 msgid "translator-credits"
 msgstr "basileferi"
 
@@ -181,7 +181,7 @@ msgstr "Déconnecter"
 msgid "Connect"
 msgstr "Connecter"
 
-#: src/widgets/device_row.rs:84 src/widgets/group_card.rs:211
+#: src/widgets/device_row.rs:84 src/widgets/group_card.rs:241
 msgid "Not connected"
 msgstr "Non connecté"
 
@@ -193,92 +193,96 @@ msgstr "Associer"
 msgid "Not paired"
 msgstr "Non associé"
 
-#: src/widgets/group_card.rs:101
+#: src/widgets/group_card.rs:104
 msgid "Play on this group"
 msgstr "Diffuser sur ce groupe"
 
-#: src/widgets/group_card.rs:110
+#: src/widgets/group_card.rs:113
+msgid "Use as Output"
+msgstr "Utiliser comme sortie"
+
+#: src/widgets/group_card.rs:123
+msgid "Delete Group"
+msgstr "Supprimer le groupe"
+
+#: src/widgets/group_card.rs:137
 msgid "Volume"
 msgstr "Volume"
 
-#: src/widgets/group_card.rs:167
+#: src/widgets/group_card.rs:197
 msgid "Starting…"
 msgstr "Démarrage…"
 
-#: src/widgets/group_card.rs:170
+#: src/widgets/group_card.rs:200
 #, rust-format
 msgid "Playing on {} output"
 msgid_plural "Playing on {} outputs"
 msgstr[0] "Diffusion sur {} sortie"
 msgstr[1] "Diffusion sur {} sorties"
 
-#: src/widgets/group_card.rs:178
+#: src/widgets/group_card.rs:208
 msgid "Not the default output"
 msgstr "Pas la sortie par défaut"
 
-#: src/widgets/group_card.rs:181
+#: src/widgets/group_card.rs:211
 msgid "Waiting for the outputs to connect"
 msgstr "En attente de la connexion des sorties"
 
-#: src/widgets/group_card.rs:183
+#: src/widgets/group_card.rs:213
 msgid "Off"
 msgstr "Désactivé"
 
-#: src/widgets/group_card.rs:237
+#: src/widgets/group_card.rs:267
 msgid "Play on this output"
 msgstr "Diffuser sur cette sortie"
 
-#: src/widgets/group_card.rs:275
+#: src/widgets/group_card.rs:305
 #, rust-format
 msgid ""
 "Also on this sound card: {}. Only one of them plays at a time, so they "
 "cannot be used together."
 msgstr "Également sur cette carte son : {}. Une seule de ces sorties joue à la fois, elles ne peuvent donc pas être utilisées ensemble."
 
-#: src/widgets/group_card.rs:287
+#: src/widgets/group_card.rs:317
 msgid "Shared Sound Card"
 msgstr "Carte son partagée"
 
-#: src/widgets/group_card.rs:346
+#: src/widgets/group_card.rs:376
 msgid "Advanced Options"
 msgstr "Options avancées"
 
-#: src/widgets/group_card.rs:347
+#: src/widgets/group_card.rs:377
 msgid "Delay and behavior"
 msgstr "Délai et comportement"
 
-#: src/widgets/group_card.rs:353
+#: src/widgets/group_card.rs:383
 #, rust-format
 msgid "Delay for {}"
 msgstr "Délai pour {}"
 
-#: src/widgets/group_card.rs:355
+#: src/widgets/group_card.rs:385
 msgid "Milliseconds. Increase if this output plays too early"
 msgstr "En millisecondes. Augmentez si cette sortie joue trop tôt"
 
-#: src/widgets/group_card.rs:365
+#: src/widgets/group_card.rs:395
 msgid "Use as Default Output"
 msgstr "Utiliser comme sortie par défaut"
 
-#: src/widgets/group_card.rs:366
+#: src/widgets/group_card.rs:396
 msgid "Switch all sound to this group when it starts"
 msgstr "Diriger tout le son vers ce groupe à son démarrage"
 
-#: src/widgets/group_card.rs:375
+#: src/widgets/group_card.rs:405
 msgid "Start Automatically"
 msgstr "Démarrer automatiquement"
 
-#: src/widgets/group_card.rs:376
+#: src/widgets/group_card.rs:406
 msgid "Start this group when Bluesync opens"
 msgstr "Démarrer ce groupe à l’ouverture de Bluesync"
 
-#: src/widgets/group_card.rs:385
+#: src/widgets/group_card.rs:415
 msgid "Name"
 msgstr "Nom"
-
-#: src/widgets/group_card.rs:398
-msgid "Delete Group"
-msgstr "Supprimer le groupe"
 
 #: src/widgets/mod.rs:18
 msgid "Bluetooth"
@@ -304,7 +308,8 @@ msgstr "Haut-parleurs"
 msgid "Wired or built-in"
 msgstr "Filaire ou intégrée"
 
-#: src/widgets/new_group_dialog.rs:27 src/window.rs:1298
+#: src/widgets/new_group_dialog.rs:27 src/window.rs:1123 src/window.rs:1164
+#: src/window.rs:1673
 msgid "_Cancel"
 msgstr "_Annuler"
 
@@ -328,159 +333,269 @@ msgstr "Sorties"
 msgid "Choose at least two outputs to play on"
 msgstr "Choisissez au moins deux sorties"
 
-#: src/widgets/new_group_dialog.rs:63 src/window.rs:167
+#: src/widgets/new_group_dialog.rs:63 src/window.rs:181
 msgid "New Group"
 msgstr "Nouveau groupe"
 
-#: src/window.rs:120 src/window.rs:1112
+#: src/window.rs:134 src/window.rs:1483
 msgid "Search for Devices"
 msgstr "Rechercher des appareils"
 
-#: src/window.rs:125
+#: src/window.rs:139
 msgid "_Preferences"
 msgstr "_Préférences"
 
-#: src/window.rs:126
+#: src/window.rs:140
 msgid "_About Bluesync"
 msgstr "À _propos de Bluesync"
 
-#: src/window.rs:131
+#: src/window.rs:145
 msgid "Main Menu"
 msgstr "Menu principal"
 
-#: src/window.rs:147
+#: src/window.rs:161
 msgid "Play on Several Outputs"
 msgstr "Diffusez sur plusieurs sorties"
 
-#: src/window.rs:149
+#: src/window.rs:163
 msgid ""
 "Create a group to play your audio on several outputs at once: Bluetooth "
 "speakers, headphones, USB or HDMI."
 msgstr "Créez un groupe pour diffuser le son sur plusieurs sorties à la fois : enceintes Bluetooth, casques, USB ou HDMI."
 
-#: src/window.rs:154
+#: src/window.rs:168
 msgid "_New Group"
 msgstr "_Nouveau groupe"
 
-#: src/window.rs:174
+#: src/window.rs:188
 msgid "Groups"
 msgstr "Groupes"
 
-#: src/window.rs:179
+#: src/window.rs:193
 msgid "Apps that play sound appear here"
 msgstr "Les applications qui jouent du son apparaissent ici"
 
-#: src/window.rs:181
+#: src/window.rs:195
 msgid "Applications"
 msgstr "Applications"
 
-#: src/window.rs:182
+#: src/window.rs:196
 msgid "Choose where each app plays its sound"
 msgstr "Choisissez où chaque application joue son son"
 
-#: src/window.rs:189
+#: src/window.rs:203
 msgid "No speakers yet. Search for devices to add one."
 msgstr ""
 "Aucune enceinte pour l’instant. Lancez une recherche pour en ajouter une."
 
-#: src/window.rs:191
+#: src/window.rs:205
 msgid "No speakers yet. Pair one in Bluetooth Settings."
 msgstr ""
 "Aucune enceinte pour l’instant. Associez-en une dans les réglages Bluetooth."
 
-#: src/window.rs:194
+#: src/window.rs:208
 msgid "Bluetooth Devices"
 msgstr "Appareils Bluetooth"
 
-#: src/window.rs:199
+#: src/window.rs:213
 msgid "Searching…"
 msgstr "Recherche…"
 
-#: src/window.rs:202
+#: src/window.rs:216
 msgid "Nearby Devices"
 msgstr "Appareils à proximité"
 
-#: src/window.rs:203
+#: src/window.rs:217
 msgid "Put your speaker in pairing mode to see it here"
 msgstr "Mettez votre enceinte en mode association pour la voir ici"
 
-#: src/window.rs:424
+#: src/window.rs:445
 msgid "Not connected to the sound server"
 msgstr "Non connecté au serveur audio"
 
-#: src/window.rs:426
+#: src/window.rs:447
 msgid "The Bluetooth service is not running"
 msgstr "Le service Bluetooth n’est pas lancé"
 
-#: src/window.rs:428
+#: src/window.rs:449
 msgid "No Bluetooth adapter found"
 msgstr "Aucun adaptateur Bluetooth trouvé"
 
-#: src/window.rs:430
+#: src/window.rs:451
 msgid "Bluetooth is turned off"
 msgstr "Le Bluetooth est désactivé"
 
-#: src/window.rs:431
+#: src/window.rs:452
 msgid "_Turn On"
 msgstr "_Activer"
 
-#: src/window.rs:453
+#: src/window.rs:474
 #, rust-format
 msgid "Could not turn on Bluetooth: {}"
 msgstr "Impossible d’activer le Bluetooth : {}"
 
-#: src/window.rs:699
+#: src/window.rs:721
 #, rust-format
 msgid "Could not start “{}”"
 msgstr "Impossible de démarrer « {} »"
 
-#: src/window.rs:817
+#: src/window.rs:852
 msgid "Default Output"
 msgstr "Sortie par défaut"
 
-#: src/window.rs:909
+#: src/window.rs:868
+#, rust-format
+msgid "{} (not connected)"
+msgstr "{} (non connecté)"
+
+#: src/window.rs:916
+msgid "Not playing"
+msgstr "Ne joue pas de son"
+
+#: src/window.rs:934
+msgid "Forget the Output of This App"
+msgstr "Oublier la sortie de cette application"
+
+#: src/window.rs:1033
 msgid "Follow System"
 msgstr "Comme le système"
 
-#: src/window.rs:919
+#: src/window.rs:1043
 msgid "Language"
 msgstr "Langue"
 
-#: src/window.rs:920
+#: src/window.rs:1044
 msgid "Takes effect when Bluesync restarts"
 msgstr "Prend effet au redémarrage de Bluesync"
 
-#: src/window.rs:937
+#: src/window.rs:1061
 msgid "Restart Bluesync to change the language"
 msgstr "Redémarrez Bluesync pour changer de langue"
 
-#: src/window.rs:938
+#: src/window.rs:1062
 msgid "_Restart"
 msgstr "_Redémarrer"
 
-#: src/window.rs:1110
+#: src/window.rs:1072
+msgid "Erase All Data…"
+msgstr "Effacer toutes les données…"
+
+#: src/window.rs:1076
+msgid "Uninstall Bluesync…"
+msgstr "Désinstaller Bluesync…"
+
+#: src/window.rs:1080
+msgid "Reset"
+msgstr "Réinitialisation"
+
+#: src/window.rs:1082
+msgid ""
+"Stops and deletes your groups, the outputs chosen for apps and all settings"
+msgstr "Arrête et supprime vos groupes, les sorties choisies pour les applications et tous les réglages"
+
+#: src/window.rs:1115
+msgid "Erase All Data?"
+msgstr "Effacer toutes les données ?"
+
+#: src/window.rs:1117
+msgid ""
+"Your groups stop and are deleted, with the outputs chosen for apps and all "
+"settings. Bluesync then starts again from scratch."
+msgstr "Vos groupes sont arrêtés et supprimés, avec les sorties choisies pour les applications et tous les réglages. Bluesync redémarre ensuite à zéro."
+
+#: src/window.rs:1124
+msgid "_Erase"
+msgstr "_Effacer"
+
+#: src/window.rs:1148
+msgid ""
+"Your groups stop and are deleted, with the outputs chosen for apps and all "
+"settings. Your software center then opens to remove the app."
+msgstr "Vos groupes sont arrêtés et supprimés, avec les sorties choisies pour les applications et tous les réglages. Votre logithèque s’ouvre ensuite pour retirer l’application."
+
+#: src/window.rs:1151
+msgid ""
+"Your groups stop and are deleted, with the outputs chosen for apps and all "
+"settings. The app itself must then be removed with your package manager."
+msgstr "Vos groupes sont arrêtés et supprimés, avec les sorties choisies pour les applications et tous les réglages. L’application elle-même doit ensuite être retirée avec votre gestionnaire de paquets."
+
+#: src/window.rs:1154
+msgid ""
+"Your groups stop and are deleted, with the outputs chosen for apps and all "
+"settings, and Bluesync moves to the trash."
+msgstr "Vos groupes sont arrêtés et supprimés, avec les sorties choisies pour les applications et tous les réglages, et Bluesync est mis à la corbeille."
+
+#: src/window.rs:1158
+msgid "Uninstall Bluesync?"
+msgstr "Désinstaller Bluesync ?"
+
+#: src/window.rs:1165
+msgid "_Uninstall"
+msgstr "_Désinstaller"
+
+#: src/window.rs:1239
+msgid "Could Not Remove Bluesync"
+msgstr "Impossible de retirer Bluesync"
+
+#: src/window.rs:1241
+#, rust-format
+msgid ""
+"Your data is deleted, but the app could not be moved to the trash ({}). "
+"Delete this file yourself:"
+msgstr "Vos données sont supprimées, mais l’application n’a pas pu être mise à la corbeille ({}). Supprimez vous-même ce fichier :"
+
+#: src/window.rs:1260
+msgid "Finish in Your Software Center"
+msgstr "Terminez dans votre logithèque"
+
+#: src/window.rs:1262
+msgid ""
+"Your data is deleted. A Flatpak app cannot remove itself: click Uninstall on "
+"its page in your software center, or run this command:"
+msgstr "Vos données sont supprimées. Une application Flatpak ne peut pas se retirer elle-même : cliquez sur Désinstaller sur sa page dans votre logithèque, ou lancez cette commande :"
+
+#: src/window.rs:1268
+msgid "Remove Bluesync With Your Package Manager"
+msgstr "Retirez Bluesync avec votre gestionnaire de paquets"
+
+#: src/window.rs:1270
+msgid ""
+"Your data is deleted. Bluesync was installed for the whole system, so remove "
+"its package with your package manager. If you built it yourself, run this in "
+"the source folder:"
+msgstr "Vos données sont supprimées. Bluesync a été installé pour tout le système : retirez son paquet avec votre gestionnaire de paquets. Si vous l’avez compilé vous-même, lancez ceci dans le dossier des sources :"
+
+#: src/window.rs:1291
+msgid "Copy"
+msgstr "Copier"
+
+#: src/window.rs:1308
+msgid "_Close"
+msgstr "_Fermer"
+
+#: src/window.rs:1481
 msgid "Stop Searching"
 msgstr "Arrêter la recherche"
 
-#: src/window.rs:1156
+#: src/window.rs:1527
 #, rust-format
 msgid "Could not search for devices: {}"
 msgstr "Impossible de rechercher des appareils : {}"
 
-#: src/window.rs:1290
+#: src/window.rs:1665
 #, rust-format
 msgid "Delete “{}”?"
 msgstr "Supprimer « {} » ?"
 
-#: src/window.rs:1292
+#: src/window.rs:1667
 msgid "Its outputs stay available and can be used in other groups."
 msgstr "Ses sorties restent disponibles et peuvent être utilisées dans d’autres groupes."
 
-#: src/window.rs:1299
+#: src/window.rs:1674
 msgid "_Delete"
 msgstr "_Supprimer"
 
-#: src/window.rs:1370
+#: src/window.rs:1745
 msgid "Bluetooth Settings"
 msgstr "Réglages Bluetooth"
 
