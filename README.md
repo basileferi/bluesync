@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | **Linux** | [![AppImage](https://img.shields.io/badge/Download-AppImage-1a5fb4?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/basileferi/bluesync/releases/latest/download/Bluesync-x86_64.AppImage) | Runs on any distribution, nothing to install |
 | **Linux** | [![Flatpak](https://img.shields.io/badge/Download-Flatpak-1a5fb4?style=for-the-badge&logo=flatpak&logoColor=white)](https://github.com/basileferi/bluesync/releases/latest/download/Bluesync-x86_64.flatpak) | Integrates with your software center |
-| **macOS** | ![Coming soon](https://img.shields.io/badge/Coming_soon-grey?style=for-the-badge&logo=apple&logoColor=white) | Apple Silicon |
+| **macOS** | [![DMG](https://img.shields.io/badge/Download-DMG-1a5fb4?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/basileferi/bluesync/releases/latest/download/Bluesync-macOS-arm64.dmg) | Preview · Apple Silicon · macOS 15 or later |
 | **Windows** | ![Coming soon](https://img.shields.io/badge/Coming_soon-grey?style=for-the-badge&logo=windows&logoColor=white) | |
 
 All files are also on the [releases page](https://github.com/basileferi/bluesync/releases).
@@ -85,6 +85,29 @@ flatpak run io.github.basileferi.Bluesync
 ```
 
 A Flathub release is planned.
+
+### macOS (preview)
+
+Requires a Mac with Apple Silicon (M1 or later) and **macOS 15 Sequoia or
+later**. The Mac version is new: please report what works and what does not.
+
+1. Download
+   [`Bluesync-macOS-arm64.dmg`](https://github.com/basileferi/bluesync/releases/latest/download/Bluesync-macOS-arm64.dmg),
+   open it and drag **Bluesync** into **Applications**.
+2. Open Bluesync. Since it is not notarized by Apple, macOS blocks it the
+   first time: open **System Settings › Privacy & Security**, scroll down and
+   click **Open Anyway**. Or, in Terminal:
+
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/Bluesync.app
+   ```
+
+3. Allow Bluetooth access when macOS asks.
+
+On macOS, pair new speakers in **System Settings › Bluetooth** (the Bluetooth
+button in Bluesync opens it). Bluesync then lists them, connects them and
+groups them. Choosing the output of each application is not available on
+macOS.
 
 ### Build from source
 
@@ -253,7 +276,12 @@ BLUESYNC_LOG=bluesync=debug bluesync
 BLUESYNC_LOG=bluesync=debug ./Bluesync-x86_64.AppImage
 # or, for the Flatpak:
 flatpak run --env=BLUESYNC_LOG=bluesync=debug io.github.basileferi.Bluesync
+# or, on macOS:
+BLUESYNC_LOG=bluesync=debug /Applications/Bluesync.app/Contents/MacOS/bluesync
 ```
+
+Without a terminal, **About Bluesync › Troubleshooting › Debug Information**
+shows the same recent log lines, ready to copy into a bug report.
 
 `pactl list short sinks` shows every output, including the groups Bluesync
 creates (`bluesync_…`).
@@ -263,7 +291,7 @@ creates (`bluesync_…`).
 ## Roadmap
 
 - Publish on Flathub
-- macOS support (in progress)
+- macOS: pair new speakers from the app
 - Automatic sync calibration with the microphone
 - Remember volumes per group
 - Windows support (needs a virtual audio driver; not started)

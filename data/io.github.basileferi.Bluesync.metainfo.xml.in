@@ -66,6 +66,16 @@
   </supports>
 
   <releases>
+    <release version="1.1.0" date="2026-12-09">
+      <description>
+        <ul>
+          <li>Groups can hold any output, and their outputs can change while they play</li>
+          <li>Choose the output of each application</li>
+          <li>Choose the interface language in the preferences</li>
+          <li>First version for macOS 15 or later on Apple Silicon</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-09">
       <description>
         <p>First release.</p>

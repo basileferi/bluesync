@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-09
+
 ### Added
 
 - Add or remove outputs of a group while it plays
@@ -17,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An explanation on outputs that share a sound card with another one, such as
   built-in speakers and the headphone jack
 - Preferences dialog with a choice of interface language
+- Debug information in the About dialog, to copy into bug reports
+- macOS version (preview) for Apple Silicon Macs with macOS 15 or later,
+  as a disk image: groups, volumes and delays work as on Linux; pair new
+  speakers in System Settings, and Bluesync connects and groups them. The
+  interface follows the macOS language settings
 
 ### Changed
 
@@ -40,5 +47,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - English and French translations
 - Portable AppImage and Flatpak bundle, attached to each release
 
-[Unreleased]: https://github.com/basileferi/bluesync/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/basileferi/bluesync/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/basileferi/bluesync/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/basileferi/bluesync/releases/tag/v1.0.0
