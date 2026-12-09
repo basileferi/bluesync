@@ -126,7 +126,7 @@ echo "Checking that the app starts..."
 echo "Creating the disk image..."
 stage="$WORK/dmg"
 mkdir -p "$stage"
-cp -RL "$APP" "$stage/"
+ditto "$APP" "$stage/Bluesync.app"
 ln -s /Applications "$stage/Applications"
 rm -f "$OUT/Bluesync-macOS-arm64.dmg"
 hdiutil create -volname Bluesync -srcfolder "$stage" -ov -format UDZO \
