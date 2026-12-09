@@ -19,12 +19,15 @@ static RECENT: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
 /// Logs to standard error, filtered by the `BLUESYNC_LOG` environment
 /// variable (default `bluesync=info`).
 pub fn init() {
-    let filter =
-        EnvFilter::try_from_env("BLUESYNC_LOG").unwrap_or_else(|_| "bluesync=info".into());
+    let filter = EnvFilter::try_from_env("BLUESYNC_LOG").unwrap_or_else(|_| "bluesync=info".into());
     tracing_subscriber::registry()
         .with(filter)
         .with(fmt::layer())
-        .with(fmt::layer().with_ansi(false).with_writer(RecentLines::default))
+        .with(
+            fmt::layer()
+                .with_ansi(false)
+                .with_writer(RecentLines::default),
+        )
         .init();
 }
 
@@ -34,7 +37,9 @@ pub fn recent_lines() -> Vec<String> {
 }
 
 fn lock() -> std::sync::MutexGuard<'static, VecDeque<String>> {
-    RECENT.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    RECENT
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// Collects one formatted event and stores its lines when dropped.
