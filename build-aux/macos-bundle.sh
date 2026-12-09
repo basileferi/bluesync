@@ -34,10 +34,10 @@ mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Frameworks" "$RES/share/icons" \
     "$RES/share/glib-2.0" "$RES/$LOADERS/loaders"
 cp "$PREFIX/bin/bluesync" "$CONTENTS/MacOS/bluesync"
 sed "s/@VERSION@/$VERSION/g" build-aux/macos/Info.plist.in > "$CONTENTS/Info.plist"
-cp -R build-aux/macos/en.lproj build-aux/macos/fr.lproj "$RES/"
+cp -RL build-aux/macos/en.lproj build-aux/macos/fr.lproj "$RES/"
 
 # Translations: Bluesync's own, plus GTK's and libadwaita's.
-cp -R "$PREFIX/share/locale" "$RES/share/"
+cp -RL "$PREFIX/share/locale" "$RES/share/"
 for lang in $(grep -v '^#' po/LINGUAS); do
     for domain in gtk40 libadwaita; do
         mo="$BREW/share/locale/$lang/LC_MESSAGES/$domain.mo"
@@ -48,14 +48,14 @@ for lang in $(grep -v '^#' po/LINGUAS); do
 done
 
 # Icons: the app icon and the Adwaita symbolic icons of the interface.
-cp -R "$PREFIX/share/icons/hicolor" "$RES/share/icons/"
+cp -RL "$PREFIX/share/icons/hicolor" "$RES/share/icons/"
 cp "$BREW/share/icons/hicolor/index.theme" "$RES/share/icons/hicolor/"
-cp -R "$BREW/share/icons/Adwaita" "$RES/share/icons/"
+cp -RL "$BREW/share/icons/Adwaita" "$RES/share/icons/"
 gtk4-update-icon-cache -q -t -f "$RES/share/icons/hicolor"
 gtk4-update-icon-cache -q -t -f "$RES/share/icons/Adwaita"
 
 # GSettings schemas GTK looks up.
-cp -R "$BREW/share/glib-2.0/schemas" "$RES/share/glib-2.0/"
+cp -RL "$BREW/share/glib-2.0/schemas" "$RES/share/glib-2.0/"
 glib-compile-schemas "$RES/share/glib-2.0/schemas"
 
 # The SVG image loader, for the icons. Its cache lists absolute paths, so
@@ -106,6 +106,14 @@ if [ -n "$leaks" ]; then
     exit 1
 fi
 
+# The bundle must hold real files, not links into Homebrew.
+dangling="$(find "$APP" -type l ! -exec test -e {} \; -print)"
+if [ -n "$dangling" ]; then
+    echo "error: broken links in the bundle:" >&2
+    echo "$dangling" >&2
+    exit 1
+fi
+
 echo "Signing..."
 find "$CONTENTS/Frameworks" "$RES/$LOADERS/loaders" -type f \
     -exec codesign --force --sign - {} \;
@@ -118,7 +126,7 @@ echo "Checking that the app starts..."
 echo "Creating the disk image..."
 stage="$WORK/dmg"
 mkdir -p "$stage"
-cp -R "$APP" "$stage/"
+cp -RL "$APP" "$stage/"
 ln -s /Applications "$stage/Applications"
 rm -f "$OUT/Bluesync-macOS-arm64.dmg"
 hdiutil create -volname Bluesync -srcfolder "$stage" -ov -format UDZO \
