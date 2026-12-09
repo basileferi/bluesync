@@ -5,6 +5,7 @@ mod audio;
 mod bluetooth;
 mod config;
 mod i18n;
+mod logging;
 mod store;
 mod widgets;
 mod window;
@@ -12,14 +13,15 @@ mod window;
 use adw::prelude::*;
 use gettextrs::gettext;
 use gtk::{gio, glib};
-use tracing_subscriber::EnvFilter;
 
 fn main() -> glib::ExitCode {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_env("BLUESYNC_LOG").unwrap_or_else(|_| "bluesync=info".into()),
-        )
-        .init();
+    logging::init();
+    tracing::info!(
+        "Bluesync {} on {} ({})",
+        config::VERSION,
+        os_name(),
+        std::env::consts::ARCH
+    );
     i18n::init();
     glib::set_application_name("Bluesync");
 
@@ -66,6 +68,36 @@ fn show_about(app: &adw::Application) {
             "Play audio on several Bluetooth speakers at the same time",
         ))
         .translator_credits(gettext("translator-credits"))
+        .debug_info(debug_info())
+        .debug_info_filename("bluesync-debug-info.txt")
         .build();
     about.present(app.active_window().as_ref());
+}
+
+fn os_name() -> String {
+    glib::os_info("PRETTY_NAME")
+        .map(Into::into)
+        .unwrap_or_else(|| std::env::consts::OS.to_owned())
+}
+
+/// System details and recent log lines, to attach to bug reports.
+fn debug_info() -> String {
+    let mut info = format!(
+        "Bluesync {}\nSystem: {} ({})\nGTK {}.{}.{}, libadwaita {}.{}.{}\nLanguages: {}\n\nRecent log:\n",
+        config::VERSION,
+        os_name(),
+        std::env::consts::ARCH,
+        gtk::major_version(),
+        gtk::minor_version(),
+        gtk::micro_version(),
+        adw::major_version(),
+        adw::minor_version(),
+        adw::micro_version(),
+        glib::language_names().join(", "),
+    );
+    for line in logging::recent_lines() {
+        info.push_str(&line);
+        info.push('\n');
+    }
+    info
 }
