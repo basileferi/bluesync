@@ -13,6 +13,16 @@ const LOCALEDIR: &str = match option_env!("BLUESYNC_LOCALEDIR") {
 };
 
 /// Translation directory, overridable at run time for development.
+///
+/// Inside an AppImage the install prefix does not exist on the host, so the
+/// translations bundled in the image are used instead.
 pub fn localedir() -> String {
-    std::env::var("BLUESYNC_LOCALEDIR").unwrap_or_else(|_| LOCALEDIR.to_owned())
+    if let Ok(dir) = std::env::var("BLUESYNC_LOCALEDIR") {
+        return dir;
+    }
+    std::env::var_os("APPDIR")
+        .map(|appdir| std::path::Path::new(&appdir).join("share/locale"))
+        .filter(|dir| dir.is_dir())
+        .map(|dir| dir.to_string_lossy().into_owned())
+        .unwrap_or_else(|| LOCALEDIR.to_owned())
 }
