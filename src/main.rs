@@ -9,6 +9,7 @@ mod config;
 mod i18n;
 mod logging;
 mod store;
+mod uninstall;
 mod widgets;
 mod window;
 

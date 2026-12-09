@@ -15,6 +15,7 @@ use crate::audio::{Audio, AudioEvent, Sink, Snapshot, group_sink_name};
 use crate::bluetooth::{Adapter, Bluetooth, BtEvent, Device};
 use crate::i18n::gettext_f;
 use crate::store::{AppRule, Group, Member, Store};
+use crate::uninstall::{self, InstallKind};
 use crate::widgets::group_card::{GroupActions, GroupOutput, GroupStatus};
 use crate::widgets::{DeviceRow, GroupCard, NewGroupDialog, device_row};
 
@@ -72,6 +73,8 @@ pub struct Window {
 
     store: RefCell<Store>,
     save_source: RefCell<Option<glib::SourceId>>,
+    /// The user erased all data: nothing must be saved again.
+    erased: Cell<bool>,
     cards: RefCell<Vec<Rc<GroupCard>>>,
     cards_signature: RefCell<Vec<String>>,
     loading: RefCell<HashSet<String>>,
@@ -301,6 +304,7 @@ impl Window {
             scan_timeout: RefCell::new(None),
             store: RefCell::new(store),
             save_source: RefCell::new(None),
+            erased: Cell::new(false),
             cards: RefCell::default(),
             cards_signature: RefCell::default(),
             loading: RefCell::default(),
@@ -382,6 +386,9 @@ impl Window {
         if let Some(id) = self.save_source.take() {
             id.remove();
         }
+        if self.erased.get() {
+            return;
+        }
         let mut store = self.store.borrow_mut();
         let (width, height) = win.default_size();
         store.window.width = width;
@@ -404,7 +411,9 @@ impl Window {
         let id = glib::timeout_add_local_once(SAVE_DELAY, move || {
             if let Some(this) = weak.upgrade() {
                 this.save_source.take();
-                this.store.borrow().save();
+                if !this.erased.get() {
+                    this.store.borrow().save();
+                }
             }
         });
         self.save_source.replace(Some(id));
@@ -1058,11 +1067,258 @@ impl Window {
 
         let group = adw::PreferencesGroup::new();
         group.add(&language);
+
+        let erase = adw::ButtonRow::builder()
+            .title(gettext("Erase All Data…"))
+            .css_classes(["destructive-action"])
+            .build();
+        let uninstall = adw::ButtonRow::builder()
+            .title(gettext("Uninstall Bluesync…"))
+            .css_classes(["destructive-action"])
+            .build();
+        let reset = adw::PreferencesGroup::builder()
+            .title(gettext("Reset"))
+            .description(gettext(
+                "Stops and deletes your groups, the outputs chosen for apps and all settings",
+            ))
+            .build();
+        reset.add(&erase);
+        reset.add(&uninstall);
+
         let page = adw::PreferencesPage::new();
         page.add(&group);
+        page.add(&reset);
         let dialog = adw::PreferencesDialog::new();
         dialog.add(&page);
+
+        let weak = Rc::downgrade(self);
+        let prefs = dialog.downgrade();
+        erase.connect_activated(move |_| {
+            if let (Some(this), Some(prefs)) = (weak.upgrade(), prefs.upgrade()) {
+                this.confirm_erase(&prefs);
+            }
+        });
+        let weak = Rc::downgrade(self);
+        let prefs = dialog.downgrade();
+        uninstall.connect_activated(move |_| {
+            if let (Some(this), Some(prefs)) = (weak.upgrade(), prefs.upgrade()) {
+                this.confirm_uninstall(&prefs);
+            }
+        });
         dialog.present(Some(&self.win));
+    }
+
+    // ----- Erasing data and uninstalling -----
+
+    fn confirm_erase(self: &Rc<Self>, prefs: &adw::PreferencesDialog) {
+        let dialog = adw::AlertDialog::builder()
+            .heading(gettext("Erase All Data?"))
+            .body(gettext(
+                "Your groups stop and are deleted, with the outputs chosen for apps and all settings. Bluesync then starts again from scratch.",
+            ))
+            .close_response("cancel")
+            .default_response("cancel")
+            .build();
+        dialog.add_responses(&[
+            ("cancel", &gettext("_Cancel")),
+            ("erase", &gettext("_Erase")),
+        ]);
+        dialog.set_response_appearance("erase", adw::ResponseAppearance::Destructive);
+        let weak = Rc::downgrade(self);
+        let prefs_weak = prefs.downgrade();
+        dialog.connect_response(Some("erase"), move |_, _| {
+            let Some(this) = weak.upgrade() else { return };
+            if let Some(prefs) = prefs_weak.upgrade() {
+                prefs.close();
+            }
+            this.erase_data(|this| {
+                if let Some(app) = this.win.application() {
+                    app.activate_action("restart", None);
+                }
+            });
+        });
+        dialog.present(Some(prefs));
+    }
+
+    fn confirm_uninstall(self: &Rc<Self>, prefs: &adw::PreferencesDialog) {
+        let kind = uninstall::install_kind();
+        tracing::info!("installed as {kind:?}");
+        let body = match kind {
+            InstallKind::Flatpak => gettext(
+                "Your groups stop and are deleted, with the outputs chosen for apps and all settings. Your software center then opens to remove the app.",
+            ),
+            InstallKind::System => gettext(
+                "Your groups stop and are deleted, with the outputs chosen for apps and all settings. The app itself must then be removed with your package manager.",
+            ),
+            InstallKind::AppImage(_) | InstallKind::MacApp(_) => gettext(
+                "Your groups stop and are deleted, with the outputs chosen for apps and all settings, and Bluesync moves to the trash.",
+            ),
+        };
+        let dialog = adw::AlertDialog::builder()
+            .heading(gettext("Uninstall Bluesync?"))
+            .body(body)
+            .close_response("cancel")
+            .default_response("cancel")
+            .build();
+        dialog.add_responses(&[
+            ("cancel", &gettext("_Cancel")),
+            ("uninstall", &gettext("_Uninstall")),
+        ]);
+        dialog.set_response_appearance("uninstall", adw::ResponseAppearance::Destructive);
+        let weak = Rc::downgrade(self);
+        let prefs_weak = prefs.downgrade();
+        dialog.connect_response(Some("uninstall"), move |_, _| {
+            let Some(this) = weak.upgrade() else { return };
+            if let Some(prefs) = prefs_weak.upgrade() {
+                prefs.close();
+            }
+            let kind = kind.clone();
+            this.erase_data(move |this| this.finish_uninstall(&kind));
+        });
+        dialog.present(Some(prefs));
+    }
+
+    /// Stops the groups, resets the speaker delays, sends apps back to the
+    /// default output and deletes every file Bluesync saved. Calls `then`
+    /// once the sound server removed the groups.
+    fn erase_data(self: &Rc<Self>, then: impl FnOnce(&Rc<Self>) + 'static) {
+        tracing::info!("erasing all data");
+        self.erased.set(true);
+        if let Some(id) = self.save_source.take() {
+            id.remove();
+        }
+        let old = self.store.replace(Store::default());
+        {
+            let snapshot = self.snapshot.borrow();
+            if let Some(default) = &snapshot.default_sink {
+                for stream in &snapshot.streams {
+                    if old.app_rule(&stream.app_key).is_some() {
+                        self.audio().move_stream(stream.id, default);
+                    }
+                }
+            }
+            self.audio().clear_delays(&snapshot, &old.groups);
+            for sink in snapshot.sinks.iter().filter(|s| s.group_id().is_some()) {
+                self.audio().unload_group(sink);
+            }
+        }
+        uninstall::erase_files();
+        self.refresh_groups_ui();
+        self.refresh_apps_ui();
+
+        // Leave the sound server time to apply all that before going on.
+        let started = Instant::now();
+        let then = RefCell::new(Some(then));
+        let weak = Rc::downgrade(self);
+        glib::timeout_add_local(Duration::from_millis(100), move || {
+            let Some(this) = weak.upgrade() else {
+                return glib::ControlFlow::Break;
+            };
+            let groups_left = this
+                .snapshot
+                .borrow()
+                .sinks
+                .iter()
+                .any(|s| s.group_id().is_some());
+            if groups_left && started.elapsed() < Duration::from_secs(3) {
+                return glib::ControlFlow::Continue;
+            }
+            if let Some(then) = then.borrow_mut().take() {
+                then(&this);
+            }
+            glib::ControlFlow::Break
+        });
+    }
+
+    fn finish_uninstall(self: &Rc<Self>, kind: &InstallKind) {
+        match kind {
+            InstallKind::AppImage(path) | InstallKind::MacApp(path) => {
+                match uninstall::remove_app(kind) {
+                    Ok(()) => self.quit(),
+                    Err(err) => self.uninstall_notice(
+                        &gettext("Could Not Remove Bluesync"),
+                        &gettext_f(
+                            "Your data is deleted, but the app could not be moved to the trash ({}). Delete this file yourself:",
+                            &[&err],
+                        ),
+                        &path.display().to_string(),
+                    ),
+                }
+            }
+            InstallKind::Flatpak => {
+                let uri = format!("appstream://{}", crate::config::APP_ID);
+                gtk::UriLauncher::new(&uri).launch(
+                    Some(&self.win),
+                    gio::Cancellable::NONE,
+                    move |result| {
+                        if let Err(err) = result {
+                            tracing::warn!("could not open {uri}: {err}");
+                        }
+                    },
+                );
+                self.uninstall_notice(
+                    &gettext("Finish in Your Software Center"),
+                    &gettext(
+                        "Your data is deleted. A Flatpak app cannot remove itself: click Uninstall on its page in your software center, or run this command:",
+                    ),
+                    &format!("flatpak uninstall {}", crate::config::APP_ID),
+                );
+            }
+            InstallKind::System => self.uninstall_notice(
+                &gettext("Remove Bluesync With Your Package Manager"),
+                &gettext(
+                    "Your data is deleted. Bluesync was installed for the whole system, so remove its package with your package manager. If you built it yourself, run this in the source folder:",
+                ),
+                "sudo ninja -C _build uninstall",
+            ),
+        }
+    }
+
+    /// Explains the last step of uninstalling, with something to copy, then
+    /// quits.
+    fn uninstall_notice(self: &Rc<Self>, heading: &str, body: &str, copy: &str) {
+        let text = gtk::Label::builder()
+            .label(copy)
+            .selectable(true)
+            .wrap(true)
+            .wrap_mode(gtk::pango::WrapMode::WordChar)
+            .hexpand(true)
+            .xalign(0.0)
+            .css_classes(["monospace"])
+            .build();
+        let copy_button = gtk::Button::builder()
+            .icon_name("edit-copy-symbolic")
+            .tooltip_text(gettext("Copy"))
+            .valign(gtk::Align::Center)
+            .css_classes(["flat"])
+            .build();
+        let value = copy.to_owned();
+        copy_button.connect_clicked(move |button| button.clipboard().set_text(&value));
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        row.append(&text);
+        row.append(&copy_button);
+
+        let dialog = adw::AlertDialog::builder()
+            .heading(heading)
+            .body(body)
+            .extra_child(&row)
+            .close_response("close")
+            .default_response("close")
+            .build();
+        dialog.add_response("close", &gettext("_Close"));
+        let weak = Rc::downgrade(self);
+        dialog.connect_response(None, move |_, _| {
+            if let Some(this) = weak.upgrade() {
+                this.quit();
+            }
+        });
+        dialog.present(Some(&self.win));
+    }
+
+    fn quit(&self) {
+        if let Some(app) = self.win.application() {
+            app.activate_action("quit", None);
+        }
     }
 
     // ----- Bluetooth -----

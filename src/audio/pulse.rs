@@ -408,6 +408,23 @@ impl Audio {
         }
     }
 
+    /// Resets the delays of every member of `groups`, including ones set
+    /// by an earlier session.
+    pub fn clear_delays(&self, snapshot: &Snapshot, groups: &[Group]) {
+        {
+            let mut managed = self.0.managed_ports.borrow_mut();
+            for member in groups.iter().flat_map(|g| &g.members) {
+                if let Some(key) = snapshot
+                    .member_sink(member)
+                    .and_then(|sink| port_for_sink(snapshot, sink))
+                {
+                    managed.insert(key);
+                }
+            }
+        }
+        self.apply_delays(snapshot, &[]);
+    }
+
     /// Applies the per-speaker delays of running groups and clears them on
     /// speakers that no longer need one.
     ///

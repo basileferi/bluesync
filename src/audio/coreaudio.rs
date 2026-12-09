@@ -282,6 +282,9 @@ impl Audio {
 
     /// Sets the volume of an output. Multi-output devices have no volume of
     /// their own, so a group's volume is applied to each of its members.
+    /// Delays live in the group devices and go away with them.
+    pub fn clear_delays(&self, _snapshot: &Snapshot, _groups: &[Group]) {}
+
     /// Not supported, see [`Self::CAN_ROUTE_APPS`].
     pub fn move_stream(&self, _id: u32, _sink: &str) {}
 
