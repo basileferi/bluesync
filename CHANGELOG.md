@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-10
+
 ### Added
 
 - Bluesync remembers the output chosen for each application: the app stays
@@ -65,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - English and French translations
 - Portable AppImage and Flatpak bundle, attached to each release
 
-[Unreleased]: https://github.com/basileferi/bluesync/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/basileferi/bluesync/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/basileferi/bluesync/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/basileferi/bluesync/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/basileferi/bluesync/releases/tag/v1.0.0
