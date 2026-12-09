@@ -67,6 +67,11 @@ if [ -z "$svg_loader" ]; then
     exit 1
 fi
 cp "$svg_loader" "$RES/$LOADERS/loaders/"
+# The loader's own install name still points to Homebrew.
+for loader in "$RES/$LOADERS/loaders/"*.so; do
+    chmod u+w "$loader"
+    install_name_tool -id "@loader_path/$(basename "$loader")" "$loader"
+done
 gdk-pixbuf-query-loaders "$RES/$LOADERS/loaders/"*.so \
     | sed "s|$RES|@RESOURCES@|g" > "$RES/$LOADERS/loaders.cache.in"
 
