@@ -107,7 +107,7 @@ pub struct Store {
 }
 
 impl Store {
-    fn path() -> PathBuf {
+    pub fn path() -> PathBuf {
         glib::user_config_dir().join("bluesync").join("groups.json")
     }
 
