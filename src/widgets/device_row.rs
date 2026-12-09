@@ -101,6 +101,7 @@ impl DeviceRow {
         self.button.set_visible(!busy);
         self.spinner.set_visible(busy);
 
-        self.menu.set_visible(device.paired && Bluetooth::CAN_FORGET);
+        self.menu
+            .set_visible(device.paired && Bluetooth::CAN_FORGET);
     }
 }

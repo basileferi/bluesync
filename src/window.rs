@@ -484,7 +484,8 @@ impl Window {
                     self.start_group(group, &snapshot);
                 }
                 Some(sink) if !group.enabled && !self.unloading.borrow().contains(&group.id) => {
-                    if self.audio().unload_group(sink) {
+                    let requested = self.audio().unload_group(sink);
+                    if requested {
                         self.unloading.borrow_mut().insert(group.id.clone());
                     }
                 }
