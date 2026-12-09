@@ -26,17 +26,23 @@ jobs:
   flatpak:
     name: Flatpak
     runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
-      options: --privileged
     steps:
       - uses: actions/checkout@v7
 
-      - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
+      - name: Install Flatpak tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder
+          # Ubuntu restricts the user namespaces the build sandbox needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Build Flatpak bundle
+        run: sh build-aux/flatpak-bundle.sh
+
+      - uses: actions/upload-artifact@v7
         with:
-          bundle: Bluesync-x86_64.flatpak
-          manifest-path: build-aux/io.github.basileferi.Bluesync.json
-          cache-key: flatpak-builder-${{ github.sha }}
+          name: flatpak
+          path: dist/Bluesync-x86_64.flatpak
 
   publish:
     name: Publish release
