@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-08
+## [1.0.0] - 2026-12-09
 
 ### Added
 
@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Per-speaker delay to keep speakers of different models in sync
 - Options to make a group the default output and to start it automatically
 - English and French translations
-- Flatpak manifest and release workflow
+- Portable AppImage and Flatpak bundle, attached to each release
 
-[Unreleased]: https://github.com/basileferi/bluesync/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/basileferi/bluesync/releases/tag/v0.1.0
+[Unreleased]: https://github.com/basileferi/bluesync/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/basileferi/bluesync/releases/tag/v1.0.0
