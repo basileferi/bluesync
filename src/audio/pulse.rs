@@ -562,6 +562,9 @@ pub fn address_from_sink_name(name: &str) -> Option<String> {
 /// The description is quoted twice (outer double quotes for the module
 /// argument, inner single quotes for the property list), so quote and
 /// backslash characters are removed from user input.
+///
+/// `node.virtual=false` makes the group a regular output: KDE Plasma hides
+/// virtual outputs from its sound settings unless asked to show them.
 pub fn combine_sink_args(group_id: &str, description: &str, sinks: &[String]) -> String {
     let description: String = description
         .chars()
@@ -569,7 +572,8 @@ pub fn combine_sink_args(group_id: &str, description: &str, sinks: &[String]) ->
         .collect();
     format!(
         "sink_name={GROUP_SINK_PREFIX}{group_id} \
-         sink_properties=\"device.description='{description}' device.icon_name='audio-speakers'\" \
+         sink_properties=\"device.description='{description}' device.icon_name='audio-speakers' \
+         node.virtual=false\" \
          sinks={} latency_compensate=true",
         sinks.join(",")
     )
@@ -603,7 +607,8 @@ mod tests {
         assert_eq!(
             args,
             "sink_name=bluesync_abc \
-             sink_properties=\"device.description='Salon côté lété' device.icon_name='audio-speakers'\" \
+             sink_properties=\"device.description='Salon côté lété' device.icon_name='audio-speakers' \
+             node.virtual=false\" \
              sinks=a.1,b.1 latency_compensate=true"
         );
     }
