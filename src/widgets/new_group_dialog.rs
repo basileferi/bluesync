@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Dialog to pick a name and the speakers of a new group.
+//! Dialog to pick a name and the outputs of a new group.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -47,7 +47,7 @@ impl NewGroupDialog {
         name_group.add(&name);
 
         let speakers = adw::PreferencesGroup::builder()
-            .title(gettext("Speakers"))
+            .title(gettext("Outputs"))
             .description(gettext("Choose at least two outputs to play on"))
             .build();
 
@@ -74,7 +74,7 @@ impl NewGroupDialog {
             choices: RefCell::default(),
         });
 
-        // Bluetooth speakers first, preselected; wired outputs after.
+        // Bluetooth devices first, preselected; other outputs after.
         let mut sorted: Vec<&Sink> = sinks.iter().collect();
         sorted.sort_by_key(|s| (!s.is_bluetooth(), s.description.to_lowercase()));
         for sink in sorted {
@@ -84,15 +84,12 @@ impl NewGroupDialog {
                 .build();
             let row = adw::ActionRow::builder()
                 .title(&sink.description)
-                .subtitle(if sink.is_bluetooth() {
-                    gettext("Bluetooth")
-                } else {
-                    gettext("Wired or built-in")
-                })
+                .subtitle(super::kind_label(sink.kind))
                 .use_markup(false)
                 .activatable_widget(&check)
                 .build();
             row.add_prefix(&check);
+            row.add_prefix(&gtk::Image::from_icon_name(sink.icon));
             speakers.add(&row);
 
             let weak = Rc::downgrade(&this);
@@ -101,15 +98,7 @@ impl NewGroupDialog {
                     this.validate();
                 }
             });
-            this.choices.borrow_mut().push((
-                check,
-                Member {
-                    sink_name: sink.name.clone(),
-                    label: sink.description.clone(),
-                    address: sink.bluetooth_address.clone(),
-                    delay_ms: 0,
-                },
-            ));
+            this.choices.borrow_mut().push((check, sink.to_member()));
         }
 
         let weak = Rc::downgrade(&this);

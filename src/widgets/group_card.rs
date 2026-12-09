@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A speaker group: on/off switch, volumes and advanced options.
+//! A group of outputs: on/off switch, the outputs it plays on with their
+//! volumes, and advanced options.
 
+use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
@@ -8,19 +10,47 @@ use gettextrs::gettext;
 use gtk::glib;
 
 use crate::audio::Sink;
-use crate::i18n::ngettext_f;
-use crate::store::{Group, MAX_DELAY_MS};
+use crate::i18n::{gettext_f, ngettext_f};
+use crate::store::{Group, MAX_DELAY_MS, Member};
 
 /// Operations a group card asks its owner to perform.
 pub trait GroupActions {
     fn set_group_enabled(self: Rc<Self>, id: &str, enabled: bool);
     fn set_group_volume(self: Rc<Self>, id: &str, value: f64);
-    fn set_member_volume(self: Rc<Self>, id: &str, member: usize, value: f64);
+    /// Adds the output `member` stands for to the group, or removes it.
+    fn set_output_selected(self: Rc<Self>, id: &str, member: Member, selected: bool);
+    fn set_output_volume(self: Rc<Self>, sink_name: &str, value: f64);
     fn set_member_delay(self: Rc<Self>, id: &str, member: usize, delay_ms: u32);
     fn set_make_default(self: Rc<Self>, id: &str, value: bool);
     fn set_auto_activate(self: Rc<Self>, id: &str, value: bool);
     fn rename_group(self: Rc<Self>, id: &str, name: String);
     fn delete_group(self: Rc<Self>, id: &str);
+}
+
+/// An output shown in a group card: one of its members, or an output that
+/// can be added to it.
+pub struct GroupOutput<'a> {
+    /// The stored member, or a new one for an output not in the group.
+    pub member: Member,
+    pub selected: bool,
+    /// The output itself, when it is connected.
+    pub sink: Option<&'a Sink>,
+}
+
+impl GroupOutput<'_> {
+    /// Changes whenever the card must be built again for this output.
+    pub fn signature(&self) -> String {
+        format!(
+            "{}\u{1f}{}\u{1f}{}\u{1f}{}",
+            self.selected,
+            self.member
+                .address
+                .as_deref()
+                .unwrap_or(&self.member.sink_name),
+            self.member.label,
+            self.sink.is_some_and(|s| !s.other_ports.is_empty()),
+        )
+    }
 }
 
 /// Live state of a group, computed from the sound server.
@@ -29,7 +59,7 @@ pub struct GroupStatus<'a> {
     pub busy: bool,
     pub is_default: bool,
     pub group_sink: Option<&'a Sink>,
-    pub member_sinks: Vec<Option<&'a Sink>>,
+    pub outputs: Vec<GroupOutput<'a>>,
 }
 
 struct VolumeRow {
@@ -38,16 +68,30 @@ struct VolumeRow {
     handler: glib::SignalHandlerId,
 }
 
+struct OutputRow {
+    volume: VolumeRow,
+    icon: gtk::Image,
+    check: gtk::CheckButton,
+    check_handler: glib::SignalHandlerId,
+    sink_name: Rc<RefCell<Option<String>>>,
+}
+
 pub struct GroupCard {
+    pub id: String,
     pub root: adw::PreferencesGroup,
     switch: gtk::Switch,
     switch_handler: glib::SignalHandlerId,
     master: VolumeRow,
-    members: Vec<VolumeRow>,
+    outputs: Vec<OutputRow>,
+    advanced: adw::ExpanderRow,
 }
 
 impl GroupCard {
-    pub fn new(group: &Group, actions: Weak<dyn GroupActions>) -> Rc<Self> {
+    pub fn new(
+        group: &Group,
+        outputs: &[GroupOutput<'_>],
+        actions: Weak<dyn GroupActions>,
+    ) -> Rc<Self> {
         let id = group.id.clone();
         let root = adw::PreferencesGroup::builder().title(&group.name).build();
 
@@ -64,35 +108,45 @@ impl GroupCard {
 
         let master = volume_row(
             &gettext("Volume"),
-            "audio-volume-high-symbolic",
             with_actions(&actions, &id, |a, id, s: &gtk::Scale| {
                 a.set_group_volume(id, s.value());
             }),
         );
+        master
+            .row
+            .add_prefix(&gtk::Image::from_icon_name("audio-volume-high-symbolic"));
+        master.row.add_suffix(&master.scale);
         root.add(&master.row);
 
-        let mut members = Vec::with_capacity(group.members.len());
-        for (index, member) in group.members.iter().enumerate() {
-            let row = volume_row(
-                &member.label,
-                "audio-speakers-symbolic",
-                with_actions(&actions, &id, move |a, id, s: &gtk::Scale| {
-                    a.set_member_volume(id, index, s.value());
-                }),
-            );
-            root.add(&row.row);
-            members.push(row);
-        }
+        let outputs = outputs
+            .iter()
+            .map(|output| {
+                let row = output_row(&id, output, &actions);
+                root.add(&row.volume.row);
+                row
+            })
+            .collect();
 
-        root.add(&advanced_options(group, &actions));
+        let advanced = advanced_options(group, &actions);
+        root.add(&advanced);
 
         Rc::new(Self {
+            id,
             root,
             switch,
             switch_handler,
             master,
-            members,
+            outputs,
+            advanced,
         })
+    }
+
+    pub fn is_expanded(&self) -> bool {
+        self.advanced.is_expanded()
+    }
+
+    pub fn set_expanded(&self, expanded: bool) {
+        self.advanced.set_expanded(expanded);
     }
 
     pub fn update(&self, group: &Group, status: &GroupStatus<'_>) {
@@ -103,13 +157,18 @@ impl GroupCard {
         self.switch.unblock_signal(&self.switch_handler);
         self.switch.set_sensitive(!status.busy);
 
-        let present = status.member_sinks.iter().flatten().count() as u32;
+        let selected = status.outputs.iter().filter(|o| o.selected).count();
+        let present = status
+            .outputs
+            .iter()
+            .filter(|o| o.selected && o.sink.is_some())
+            .count() as u32;
         let description = if status.busy {
             gettext("Starting…")
         } else if status.active {
             let text = ngettext_f(
-                "Playing on {} speaker",
-                "Playing on {} speakers",
+                "Playing on {} output",
+                "Playing on {} outputs",
                 present,
                 &[&present.to_string()],
             );
@@ -119,7 +178,7 @@ impl GroupCard {
                 format!("{text} · {}", gettext("Not the default output"))
             }
         } else if group.enabled && present == 0 {
-            gettext("Waiting for the speakers to connect")
+            gettext("Waiting for the outputs to connect")
         } else {
             gettext("Off")
         };
@@ -129,19 +188,107 @@ impl GroupCard {
             &self.master,
             status.active.then_some(status.group_sink).flatten(),
         );
-        for (row, sink) in self.members.iter().zip(&status.member_sinks) {
-            set_volume(row, *sink);
-            let subtitle = match sink {
-                Some(sink) => sink
-                    .codec
-                    .as_deref()
-                    .map(|codec| format!("{} · {codec}", gettext("Connected")))
-                    .unwrap_or_else(|| gettext("Connected")),
-                None => gettext("Not connected"),
-            };
-            row.row.set_subtitle(&subtitle);
+        for (row, output) in self.outputs.iter().zip(&status.outputs) {
+            row.sink_name
+                .replace(output.sink.map(|sink| sink.name.clone()));
+            set_volume(&row.volume, output.sink);
+            if let Some(sink) = output.sink {
+                row.icon.set_icon_name(Some(sink.icon));
+            }
+            row.volume.row.set_subtitle(&output_subtitle(output));
+
+            row.check.block_signal(&row.check_handler);
+            row.check.set_active(output.selected);
+            row.check.unblock_signal(&row.check_handler);
+            // A group always keeps at least one output.
+            row.check.set_sensitive(!(output.selected && selected <= 1));
         }
     }
+}
+
+fn output_subtitle(output: &GroupOutput<'_>) -> String {
+    let Some(sink) = output.sink else {
+        return gettext("Not connected");
+    };
+    let kind = super::kind_label(sink.kind);
+    match (&sink.codec, output.selected) {
+        (Some(codec), true) => format!("{kind} · {codec}"),
+        _ => kind,
+    }
+}
+
+fn output_row(id: &str, output: &GroupOutput<'_>, actions: &Weak<dyn GroupActions>) -> OutputRow {
+    let sink_name = Rc::new(RefCell::new(output.sink.map(|s| s.name.clone())));
+    let volume = {
+        let sink_name = sink_name.clone();
+        let actions = actions.clone();
+        volume_row(&output.member.label, move |scale: &gtk::Scale| {
+            let (Some(actions), Some(name)) = (actions.upgrade(), sink_name.borrow().clone())
+            else {
+                return;
+            };
+            actions.set_output_volume(&name, scale.value());
+        })
+    };
+
+    let check = gtk::CheckButton::builder()
+        .active(output.selected)
+        .valign(gtk::Align::Center)
+        .tooltip_text(gettext("Play on this output"))
+        .build();
+    check.update_property(&[gtk::accessible::Property::Label(&output.member.label)]);
+    let member = output.member.clone();
+    let check_handler = check.connect_toggled(with_actions(
+        actions,
+        id,
+        move |a, id, c: &gtk::CheckButton| {
+            a.set_output_selected(id, member.clone(), c.is_active());
+        },
+    ));
+    let icon = gtk::Image::from_icon_name(
+        output
+            .sink
+            .map_or("audio-speakers-symbolic", |sink| sink.icon),
+    );
+    volume.row.add_prefix(&check);
+    volume.row.add_prefix(&icon);
+
+    if let Some(sink) = output.sink.filter(|s| !s.other_ports.is_empty()) {
+        volume.row.add_suffix(&shared_card_info(sink));
+    }
+    volume.row.add_suffix(&volume.scale);
+
+    OutputRow {
+        volume,
+        icon,
+        check,
+        check_handler,
+        sink_name,
+    }
+}
+
+/// Explains why an output cannot play together with its other connectors,
+/// such as built-in speakers and the headphone jack.
+fn shared_card_info(sink: &Sink) -> gtk::MenuButton {
+    let label = gtk::Label::builder()
+        .label(gettext_f(
+            "Also on this sound card: {}. Only one of them plays at a time, so they cannot be used together.",
+            &[&sink.other_ports.join(", ")],
+        ))
+        .wrap(true)
+        .max_width_chars(36)
+        .margin_top(6)
+        .margin_bottom(6)
+        .margin_start(6)
+        .margin_end(6)
+        .build();
+    gtk::MenuButton::builder()
+        .icon_name("dialog-information-symbolic")
+        .tooltip_text(gettext("Shared Sound Card"))
+        .valign(gtk::Align::Center)
+        .css_classes(["flat"])
+        .popover(&gtk::Popover::builder().child(&label).build())
+        .build()
 }
 
 fn with_actions<W: 'static>(
@@ -158,22 +305,21 @@ fn with_actions<W: 'static>(
     }
 }
 
-fn volume_row(title: &str, icon: &str, on_change: impl Fn(&gtk::Scale) + 'static) -> VolumeRow {
+fn volume_row(title: &str, on_change: impl Fn(&gtk::Scale) + 'static) -> VolumeRow {
     let scale = gtk::Scale::builder()
         .orientation(gtk::Orientation::Horizontal)
         .adjustment(&gtk::Adjustment::new(0.0, 0.0, 1.0, 0.02, 0.1, 0.0))
         .draw_value(false)
-        .width_request(180)
+        .width_request(160)
         .valign(gtk::Align::Center)
         .build();
     scale.update_property(&[gtk::accessible::Property::Label(title)]);
     let handler = scale.connect_value_changed(on_change);
+    // The caller adds the slider, after any other suffix.
     let row = adw::ActionRow::builder()
         .title(title)
         .use_markup(false)
         .build();
-    row.add_prefix(&gtk::Image::from_icon_name(icon));
-    row.add_suffix(&scale);
     VolumeRow {
         row,
         scale,
@@ -182,7 +328,7 @@ fn volume_row(title: &str, icon: &str, on_change: impl Fn(&gtk::Scale) + 'static
 }
 
 fn set_volume(row: &VolumeRow, sink: Option<&Sink>) {
-    row.row.set_sensitive(sink.is_some());
+    row.scale.set_sensitive(sink.is_some());
     let Some(sink) = sink else { return };
     let value = sink.volume_fraction().min(1.0);
     // Ignore echoes of the change the user is making right now.
@@ -198,15 +344,15 @@ fn advanced_options(group: &Group, actions: &Weak<dyn GroupActions>) -> adw::Exp
     let id = &group.id;
     let expander = adw::ExpanderRow::builder()
         .title(gettext("Advanced Options"))
-        .subtitle(gettext("Speaker delay and behavior"))
+        .subtitle(gettext("Delay and behavior"))
         .build();
     expander.add_prefix(&gtk::Image::from_icon_name("preferences-other-symbolic"));
 
     for (index, member) in group.members.iter().enumerate() {
         let row = adw::SpinRow::with_range(0.0, f64::from(MAX_DELAY_MS), 10.0);
-        row.set_title(&crate::i18n::gettext_f("Delay for {}", &[&member.label]));
+        row.set_title(&gettext_f("Delay for {}", &[&member.label]));
         row.set_subtitle(&gettext(
-            "Milliseconds. Increase if this speaker plays too early",
+            "Milliseconds. Increase if this output plays too early",
         ));
         row.set_value(f64::from(member.delay_ms));
         row.connect_value_notify(with_actions(actions, id, move |a, id, r: &adw::SpinRow| {
