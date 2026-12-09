@@ -21,7 +21,9 @@ use pulse::context::{Context, FlagSet as ContextFlags, State};
 use pulse::proplist::{Proplist, properties};
 use pulse::volume::{ChannelVolumes, Volume};
 
-use super::{AudioEvent, GROUP_SINK_PREFIX, Sink, Snapshot, group_sink_name};
+use super::{
+    AudioEvent, GROUP_SINK_PREFIX, OutputHints, Sink, Snapshot, Stream, classify, group_sink_name,
+};
 use crate::config;
 use crate::store::Group;
 
@@ -92,6 +94,9 @@ struct Inner {
 }
 
 impl Audio {
+    /// Applications can be sent to a given output.
+    pub const CAN_ROUTE_APPS: bool = true;
+
     pub fn new(on_event: impl Fn(AudioEvent) + 'static) -> Self {
         let mainloop =
             pulse_glib::Mainloop::new(None).expect("failed to create the PulseAudio GLib mainloop");
@@ -203,7 +208,10 @@ impl Audio {
             }
         })));
         ctx.subscribe(
-            InterestMaskSet::SINK | InterestMaskSet::CARD | InterestMaskSet::SERVER,
+            InterestMaskSet::SINK
+                | InterestMaskSet::SINK_INPUT
+                | InterestMaskSet::CARD
+                | InterestMaskSet::SERVER,
             |_| {},
         );
     }
@@ -230,23 +238,51 @@ impl Audio {
 
         struct Pending {
             snapshot: RefCell<Snapshot>,
+            /// Streams with the index of their output.
+            streams: RefCell<Vec<(Stream, u32)>>,
             remaining: Cell<u8>,
             audio: Weak<Inner>,
         }
         impl Pending {
             fn done(&self) {
                 self.remaining.set(self.remaining.get() - 1);
-                if self.remaining.get() == 0 {
-                    if let Some(audio) = Audio::upgrade(&self.audio) {
-                        (audio.0.on_event)(AudioEvent::Updated(self.snapshot.take()));
-                    }
+                if self.remaining.get() > 0 {
+                    return;
+                }
+                let mut snapshot = self.snapshot.take();
+                snapshot.streams = self
+                    .streams
+                    .take()
+                    .into_iter()
+                    .map(|(mut stream, index)| {
+                        stream.sink = snapshot
+                            .sinks
+                            .iter()
+                            .find(|s| s.native.index == index)
+                            .map(|s| s.name.clone());
+                        stream
+                    })
+                    .collect();
+                if let Some(audio) = Audio::upgrade(&self.audio) {
+                    (audio.0.on_event)(AudioEvent::Updated(snapshot));
                 }
             }
         }
         let pending = Rc::new(Pending {
             snapshot: RefCell::default(),
-            remaining: Cell::new(3),
+            streams: RefCell::default(),
+            remaining: Cell::new(4),
             audio: self.downgrade(),
+        });
+
+        let p = pending.clone();
+        introspect.get_sink_input_info_list(move |result| match result {
+            ListResult::Item(info) => {
+                if let Some(stream) = stream_from_info(info) {
+                    p.streams.borrow_mut().push((stream, info.sink));
+                }
+            }
+            ListResult::End | ListResult::Error => p.done(),
         });
 
         let p = pending.clone();
@@ -339,6 +375,29 @@ impl Audio {
         }
     }
 
+    /// Sends a stream to the output called `sink`. Moving it to the default
+    /// output makes it follow the default again.
+    pub fn move_stream(&self, id: u32, sink: &str) {
+        tracing::info!("moving stream {id} to {sink}");
+        if let Some(ctx) = self.0.context.borrow_mut().as_mut() {
+            ctx.introspect().move_sink_input_by_name(
+                id,
+                sink,
+                Some(Box::new(move |ok| {
+                    if !ok {
+                        tracing::warn!("could not move stream {id}");
+                    }
+                })),
+            );
+        }
+    }
+
+    pub fn set_stream_muted(&self, id: u32, muted: bool) {
+        if let Some(ctx) = self.0.context.borrow_mut().as_mut() {
+            ctx.introspect().set_sink_input_mute(id, muted, None);
+        }
+    }
+
     pub fn set_sink_volume(&self, sink: &Sink, fraction: f64) {
         let mut volumes = sink.native.volume;
         let target = (fraction.clamp(0.0, 1.0) * f64::from(Volume::NORMAL.0)).round() as u32;
@@ -415,6 +474,25 @@ fn sink_from_info(info: &pulse::context::introspect::SinkInfo<'_>) -> Sink {
         .proplist
         .get_str("api.bluez5.address")
         .or_else(|| address_from_sink_name(&name));
+    let active_port = info
+        .active_port
+        .as_ref()
+        .and_then(|p| p.name.as_deref().map(str::to_owned));
+    let bus = info.proplist.get_str("device.bus");
+    let form_factor = info.proplist.get_str("device.form_factor");
+    let (kind, icon) = classify(&OutputHints {
+        bluetooth: bluetooth_address.is_some(),
+        name: &name,
+        bus: bus.as_deref(),
+        form_factor: form_factor.as_deref(),
+        port: active_port.as_deref(),
+    });
+    let other_ports = info
+        .ports
+        .iter()
+        .filter(|p| p.name.as_deref() != active_port.as_deref())
+        .filter_map(|p| p.description.as_deref().map(str::to_owned))
+        .collect();
     Sink {
         description: info
             .description
@@ -423,19 +501,48 @@ fn sink_from_info(info: &pulse::context::introspect::SinkInfo<'_>) -> Sink {
             .unwrap_or_else(|| name.clone()),
         name,
         bluetooth_address,
+        kind,
+        icon,
+        other_ports,
         volume: f64::from(info.volume.avg().0) / f64::from(Volume::NORMAL.0),
         codec: info.proplist.get_str("api.bluez5.codec"),
         native: SinkInfo {
             index: info.index,
             card: info.card,
-            active_port: info
-                .active_port
-                .as_ref()
-                .and_then(|p| p.name.as_deref().map(str::to_owned)),
+            active_port,
             volume: info.volume,
             owner_module: info.owner_module,
         },
     }
+}
+
+/// An application's stream, or `None` for streams that are not an
+/// application's: group internals, event sounds and Bluesync itself.
+fn stream_from_info(info: &pulse::context::introspect::SinkInputInfo<'_>) -> Option<Stream> {
+    let props = &info.proplist;
+    let node = props.get_str("node.name").unwrap_or_default();
+    let internal = info.owner_module.is_some()
+        || props.get_str("pulse.module.id").is_some()
+        || node.contains(GROUP_SINK_PREFIX);
+    let ours = props.get_str(properties::APPLICATION_ID).as_deref() == Some(config::APP_ID);
+    let event = props.get_str(properties::MEDIA_ROLE).as_deref() == Some("event");
+    if internal || ours || event {
+        return None;
+    }
+    let binary = props.get_str(properties::APPLICATION_PROCESS_BINARY);
+    let app = props
+        .get_str(properties::APPLICATION_NAME)
+        .or_else(|| binary.clone())
+        .or_else(|| props.get_str(properties::MEDIA_NAME))
+        .unwrap_or_else(|| info.name.as_deref().unwrap_or_default().to_owned());
+    Some(Stream {
+        id: info.index,
+        app_key: binary.unwrap_or_else(|| app.clone()),
+        app,
+        icon: props.get_str(properties::APPLICATION_ICON_NAME),
+        sink: None,
+        muted: info.mute,
+    })
 }
 
 /// Extracts the address from names like `bluez_output.58_18_62_18_B4_25.1`.
