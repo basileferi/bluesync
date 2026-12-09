@@ -5,12 +5,17 @@ use gettextrs::{LocaleCategory, gettext, ngettext};
 
 use crate::config;
 
-pub fn init() {
+/// Sets up translations. `language` is the one chosen in the preferences,
+/// or `None` to follow the system.
+pub fn init(language: Option<&str>) {
     #[cfg(target_os = "macos")]
-    use_system_languages();
+    if language.is_none() {
+        use_system_languages();
+    }
     // SAFETY: called once at startup, before any other thread exists.
-    unsafe {
-        gettextrs::setlocale(LocaleCategory::LcAll, "");
+    let locale = unsafe { gettextrs::setlocale(LocaleCategory::LcAll, "") };
+    if let Some(language) = language {
+        use_language(language, locale.as_deref());
     }
     if let Err(err) = gettextrs::bindtextdomain(config::GETTEXT_PACKAGE, config::localedir()) {
         tracing::warn!("translations unavailable: {err}");
@@ -24,6 +29,38 @@ pub fn init() {
         for domain in ["gtk40", "libadwaita"] {
             let _ = gettextrs::bindtextdomain(domain, config::localedir());
         }
+    }
+}
+
+/// Makes `language` the interface language, whatever the system uses.
+/// `locale` is the locale the C library picked from the environment.
+fn use_language(language: &str, locale: Option<&[u8]>) {
+    tracing::info!("interface language: {language}");
+    // SAFETY: called once at startup, before any other thread exists.
+    unsafe {
+        std::env::set_var("LANGUAGE", language);
+    }
+    // gettext ignores LANGUAGE in the "C" locale, which is what apps get
+    // when no locale is set. Fall back to a UTF-8 locale for messages.
+    let plain = locale.is_none_or(|l| l == b"C" || l == b"POSIX");
+    if plain {
+        for candidate in [
+            format!("{}.UTF-8", posix_default(language)),
+            "C.UTF-8".into(),
+        ] {
+            // SAFETY: as above.
+            if unsafe { gettextrs::setlocale(LocaleCategory::LcMessages, candidate) }.is_some() {
+                break;
+            }
+        }
+    }
+}
+
+/// Most common locale for a language code, e.g. `fr_FR` for `fr`.
+fn posix_default(language: &str) -> String {
+    match language {
+        "en" => "en_US".to_owned(),
+        other => format!("{other}_{}", other.to_ascii_uppercase()),
     }
 }
 
@@ -94,6 +131,12 @@ mod tests {
         assert_eq!(super::posix_locale("fr"), "fr");
         assert_eq!(super::posix_locale("zh-Hans-CN"), "zh_CN");
         assert_eq!(super::posix_locale("en_GB"), "en_GB");
+    }
+
+    #[test]
+    fn picks_default_locales() {
+        assert_eq!(super::posix_default("fr"), "fr_FR");
+        assert_eq!(super::posix_default("en"), "en_US");
     }
 
     #[test]

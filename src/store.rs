@@ -104,6 +104,9 @@ pub struct Store {
     pub groups: Vec<Group>,
     #[serde(default)]
     pub window: WindowState,
+    /// Interface language (`en`, `fr`…), or `None` to follow the system.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 impl Store {
@@ -180,5 +183,6 @@ mod tests {
         assert!(group.make_default && group.auto_activate);
         assert_eq!(group.members[0].delay_ms, 0);
         assert_eq!(store.window, WindowState::default());
+        assert_eq!(store.language, None);
     }
 }

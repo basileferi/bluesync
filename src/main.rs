@@ -12,9 +12,15 @@ mod store;
 mod widgets;
 mod window;
 
+use std::os::unix::process::CommandExt;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use adw::prelude::*;
 use gettextrs::gettext;
 use gtk::{gio, glib};
+
+/// Set to start Bluesync again once it quits, to apply a new language.
+static RESTART: AtomicBool = AtomicBool::new(false);
 
 fn main() -> glib::ExitCode {
     logging::init();
@@ -26,7 +32,7 @@ fn main() -> glib::ExitCode {
     );
     #[cfg(target_os = "macos")]
     bundle::setup();
-    i18n::init();
+    i18n::init(store::Store::load().language.as_deref());
     glib::set_application_name("Bluesync");
 
     let app = adw::Application::builder()
@@ -37,7 +43,30 @@ fn main() -> glib::ExitCode {
         Some(window) => window.present(),
         None => window::Window::new(app).present(),
     });
-    app.run()
+    let code = app.run();
+    if RESTART.load(Ordering::Relaxed) {
+        restart();
+    }
+    code
+}
+
+/// Replaces this process with a new Bluesync. Groups keep playing in the
+/// sound server meanwhile.
+fn restart() {
+    // Inside an AppImage, start the image again rather than the binary
+    // from its temporary mount point.
+    let program = std::env::var_os("APPIMAGE")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::current_exe().ok());
+    let Some(program) = program else {
+        tracing::error!("cannot restart: unknown executable");
+        return;
+    };
+    tracing::info!("restarting {}", program.display());
+    let err = std::process::Command::new(&program)
+        .args(std::env::args_os().skip(1))
+        .exec();
+    tracing::error!("could not restart {}: {err}", program.display());
 }
 
 fn setup_actions(app: &adw::Application) {
@@ -51,11 +80,18 @@ fn setup_actions(app: &adw::Application) {
     let about = gio::ActionEntry::builder("about")
         .activate(|app: &adw::Application, _, _| show_about(app))
         .build();
-    app.add_action_entries([quit, about]);
+    let restart = gio::ActionEntry::builder("restart")
+        .activate(|app: &adw::Application, _, _| {
+            RESTART.store(true, Ordering::Relaxed);
+            app.activate_action("quit", None);
+        })
+        .build();
+    app.add_action_entries([quit, about, restart]);
 
     app.set_accels_for_action("app.quit", &["<Primary>q"]);
     app.set_accels_for_action("window.close", &["<Primary>w"]);
     app.set_accels_for_action("win.new-group", &["<Primary>n"]);
+    app.set_accels_for_action("win.preferences", &["<Primary>comma"]);
     app.set_accels_for_action("win.scan", &["<Primary>r", "F5"]);
 }
 
