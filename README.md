@@ -33,16 +33,20 @@ it again after every reboot. Bluesync turns that into a switch.
 ## Features
 
 - **Find and pair speakers** without opening the system settings
-- **Groups**: combine two or more speakers into one output with a single switch
-- **Volume control** for the whole group and for each speaker
+- **Groups**: combine two or more outputs into one with a single switch:
+  Bluetooth speakers and headphones, wired headphones, USB sound cards, HDMI…
+- **Change a group on the fly**: tick or untick its outputs while it plays
+- **Per-app output**: send one app to your headphones and everything else to
+  the speakers, for example a voice chat in the headset and music on the
+  speaker
+- **Volume control** for the whole group and for each output
 - **Sync fix**: delay any speaker by a few milliseconds to remove echo between
   speakers of different brands (in *Advanced Options*)
 - **Saved groups** are restored when you open Bluesync, and keep playing after
   you close the window
-- **Wired and built-in outputs** can join a group too (HDMI, USB headsets…)
 - Native GNOME design that adapts to small screens, dark style and accent
   colors, and also fits in on KDE Plasma and other desktops
-- Available in English and French
+- Available in English and French, with a language setting in **Preferences**
 
 ## Installation
 
@@ -151,9 +155,18 @@ The AppImage is written to `dist/`.
 4. That's it: the group becomes your default output and everything you play
    comes out of all the speakers.
 
-Use the switch next to a group to turn it on and off. If one speaker sounds
+Use the switch next to a group to turn it on and off, and the boxes next to
+its outputs to add or remove one while it plays. If one speaker sounds
 slightly behind the other, open **Advanced Options** and raise the delay of the
 speaker that plays **too early** until the echo disappears.
+
+To send an app somewhere else than the rest, pick its output under
+**Applications** (the app must be playing sound to appear there). The sound
+server remembers the choice the next time the app plays.
+
+Built-in speakers and the headphone jack of a laptop are usually the same
+output: only one of them plays at a time, so they cannot be grouped together.
+Bluesync shows an info button on such outputs.
 
 ## How it works
 
