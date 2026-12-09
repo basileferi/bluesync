@@ -37,6 +37,9 @@ impl Bluetooth {
     pub const CAN_POWER_ON: bool = true;
     /// Whether the app can remove a paired device.
     pub const CAN_FORGET: bool = true;
+    /// System settings page where devices are paired, when the app cannot
+    /// pair them itself.
+    pub const SETTINGS_URI: Option<&str> = None;
 
     pub async fn connect() -> Result<Self, String> {
         let conn = Connection::system().await.map_err(|e| e.to_string())?;

@@ -1,6 +1,7 @@
 data/io.github.basileferi.Bluesync.desktop.in
 data/io.github.basileferi.Bluesync.metainfo.xml.in
 src/bluetooth/bluez.rs
+src/bluetooth/iobluetooth.rs
 src/main.rs
 src/widgets/device_row.rs
 src/widgets/group_card.rs
